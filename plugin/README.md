@@ -1,24 +1,34 @@
-# Zotero Science for Obsidian
+# ZotWrite for Obsidian
 
-**English** · [Русский](README.ru.md) · [Download zotero-science.zip](https://github.com/NixWrk/Obsidian_Zotero_Science/releases/latest/download/zotero-science.zip)
+**English** · [Русский](README.ru.md) · [Download zotwrite.zip](https://github.com/NixWrk/obsidian-zotwrite/releases/latest/download/zotwrite.zip)
 
-Read PDFs and HTML articles next to your notes, quote a passage with its source and export the draft to Word. Version 0.4.0 targets Windows with Obsidian Desktop 1.15.1 or later and a local Zotero library. The standalone plugin includes Pandoc WASM and SQLite. No Python, system Pandoc or additional Obsidian plugins are required.
+Read PDFs and HTML articles next to your notes, quote a passage with its source and export the draft to Word. Version 0.5.0 targets Windows with Obsidian Desktop 1.15.1 or later and a local Zotero library. The standalone plugin includes Pandoc WASM and SQLite. No Python, system Pandoc or additional Obsidian plugins are required.
 
 ## Installation and updates
 
+**With BRAT** — choose **Add beta plugin**, enter `NixWrk/obsidian-zotwrite`, select the latest release and enable **ZotWrite**. Use the repository root. The [manifest](../manifest.json) matches the standalone release files.
+
+**Manual installation**
+
 1. Open Zotero once and make sure the library and attachments you need are available locally.
-2. Download **zotero-science.zip** from [Releases](https://github.com/NixWrk/Obsidian_Zotero_Science/releases). Close Obsidian and extract it into `.obsidian/plugins/` inside your vault. The resulting directory should look like this.
+2. Download **zotwrite.zip** from [Releases](https://github.com/NixWrk/obsidian-zotwrite/releases). Close Obsidian and extract it into `.obsidian/plugins/` inside your vault. The resulting directory should look like this.
 
 ```text
-.obsidian/plugins/zotero-science/
+.obsidian/plugins/zotwrite/
   manifest.json
   main.js
   styles.css
 ```
 
-3. Open Obsidian and enable **Zotero Science** under **Settings → Community plugins**. The status bar shows the library and item counts when indexing finishes. By default the plugin attempts to start Zotero minimized. You can turn this off in settings.
+3. Open Obsidian and enable **ZotWrite** under **Settings → Community plugins**. The status bar shows the library and item counts when indexing finishes. By default the plugin attempts to start Zotero minimized. You can turn this off in settings.
 
-For a manual update, replace the three files with Obsidian closed. Keep `data.json` for settings and citation key history. Older standalone builds may have extra files. Version 0.4.0 reads its own bundled resources. The repository’s `Start.cmd` is only for the [legacy ZotLit prototype](../PROTOTYPE.ru.md).
+For a manual update, replace the three files with Obsidian closed. Keep `data.json` for settings and citation key history. Older standalone builds may have extra files. Version 0.5.0 reads its own bundled resources. The repository’s `Start.cmd` is only for the [legacy ZotLit prototype](../PROTOTYPE.ru.md).
+
+## Upgrading from Zotero Science
+
+The plugin ID changed from `zotero-science` to `zotwrite`. Disable the previous plugin before installing ZotWrite. To keep your settings and citation key history, close Obsidian and copy the old `.obsidian/plugins/zotero-science/data.json` into the new `.obsidian/plugins/zotwrite/` folder before first use. If you have already configured ZotWrite, back up the new settings before replacing them. Reassign custom command hotkeys if necessary.
+
+Existing `obsidian://science-fragment` links still open. New links use `obsidian://zotwrite-fragment`. Previous Word files stay in `Science Exports`. New files go to `ZotWrite Exports`.
 
 ## Language
 
@@ -40,7 +50,7 @@ Click the sliders for **This note** and **Vault defaults**. Choose a CSL style f
 
 ## Word export
 
-Each export creates a new file under `Science Exports`.
+Each export creates a new file under `ZotWrite Exports`.
 
 | Word menu | Use |
 | --- | --- |
@@ -91,6 +101,6 @@ npm run check
 npm test
 ```
 
-The build produces `dist/zotero-science/` and `dist/zotero-science.zip`. Tests cover language selection, packaged resources, citations, article matching and local Word export. To release, update the plugin and package versions and `RELEASE.md`, then push a numeric tag matching `manifest.json`. The [release workflow](../.github/workflows/release.yml) checks and publishes the three files, ZIP, checksums and credits.
+The build produces `dist/zotwrite/` and `dist/zotwrite.zip`. Tests cover language selection, packaged resources, citations, article matching and local Word export. To release, update the plugin and package versions and `RELEASE.md`, then push a numeric tag matching `manifest.json`. The [release workflow](../.github/workflows/release.yml) checks and publishes the three files, ZIP, checksums and credits.
 
 [Third-party notices](NOTICES.md) · [DOCX merger license](src/vendor/LICENSE) · [Roadmap](../ROADMAP.md)

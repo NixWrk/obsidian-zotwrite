@@ -13,8 +13,8 @@ import {
 } from "./model";
 import { renderHtml, serialize, offsets, highlight, linkNumbers } from "./html";
 import { openPdf } from "./pdf";
-import type Science from "./main";
-export const READER = "science-article";
+import type ZotWrite from "./main";
+export const READER = "zotwrite-article";
 export class Reader extends ItemView {
   item?: Item;
   state: any = {};
@@ -22,7 +22,7 @@ export class Reader extends ItemView {
   dispose?: () => void;
   constructor(
     leaf: WorkspaceLeaf,
-    public plugin: Science,
+    public plugin: ZotWrite,
   ) {
     super(leaf);
   }
@@ -376,7 +376,7 @@ export class Reader extends ItemView {
       if (!c || !e.clipboardData) return;
       const token = crypto.randomUUID();
       e.clipboardData.setData("text/plain", c.body);
-      e.clipboardData.setData("application/x-zotero-science", token);
+      e.clipboardData.setData("application/x-zotwrite", token);
       e.preventDefault();
       e.stopPropagation();
       this.plugin.clipboard = { token, clip: c, time: Date.now() };

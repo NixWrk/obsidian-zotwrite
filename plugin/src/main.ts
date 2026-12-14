@@ -24,6 +24,7 @@ import {
 } from "./citations";
 import {
   link,
+  hasFragment,
   mdQuote,
   cite,
   cslTitle,
@@ -45,7 +46,7 @@ import { wordInput, type Profile } from "./word";
 import { joinDocx } from "./join";
 import { readZip } from "./vendor/system/zip";
 
-export default class Science extends Plugin {
+export default class ZotWrite extends Plugin {
   dir = "";
   settings = {
     toolbar: true,
@@ -78,7 +79,7 @@ export default class Science extends Plugin {
   memo?: { key: string; value: ReturnType<typeof renderCitations> };
   warn(error: unknown) {
     new Notice(String(error), 7000);
-    console.warn("Zotero Science", error);
+    console.warn("ZotWrite", error);
   }
   persist() {
     return this.saveData(this.settings);
@@ -223,8 +224,7 @@ export default class Science extends Plugin {
         .split("\n")
         .filter(
           (l) =>
-            l.includes("obsidian://science-fragment?") &&
-            parse(l).some((g) => g.pages.some((x) => !x)),
+            hasFragment(l) && parse(l).some((g) => g.pages.some((x) => !x)),
         ).length;
       new Notice(
         [
@@ -301,9 +301,7 @@ export default class Science extends Plugin {
           evt.defaultPrevented
         )
           return;
-        if (
-          evt.clipboardData.getData("application/x-zotero-science") !== c.token
-        )
+        if (evt.clipboardData.getData("application/x-zotwrite") !== c.token)
           return;
         const dest = w
           .getLeavesOfType("markdown")
@@ -319,6 +317,7 @@ export default class Science extends Plugin {
       if (item && params.attachment) void this.open(item, params);
       else new Notice(t("missingSource"));
     };
+    this.registerObsidianProtocolHandler("zotwrite-fragment", follow);
     this.registerObsidianProtocolHandler("science-fragment", follow);
     if (!(this.app as any).plugins?.enabledPlugins?.has("zotlit"))
       this.registerObsidianProtocolHandler("zotlit-fragment", follow);
@@ -338,13 +337,16 @@ export default class Science extends Plugin {
           const pos = editor?.posAtMouse?.(e);
           href = pos && editor.getClickableTokenAt(pos)?.text;
         }
-        if (!href || !/^obsidian:\/\/(?:science|zotlit)-fragment\?/.test(href))
+        if (
+          !href ||
+          !/^obsidian:\/\/(?:zotwrite|science|zotlit)-fragment\?/.test(href)
+        )
           return;
         const p = Object.fromEntries(new URL(href).searchParams);
         if (
           p.vault &&
           p.vault !== vault.getName() &&
-          href.startsWith("obsidian://science-")
+          !href.startsWith("obsidian://zotlit-")
         )
           return;
         if (!this.catalog?.items.some((i) => i.key === p.item)) return;
@@ -872,7 +874,7 @@ export default class Science extends Plugin {
           )
             throw Error(t("localWarning"));
       }
-      const folder = "Science Exports";
+      const folder = "ZotWrite Exports";
       if (!(await v.adapter.exists(folder))) await v.createFolder(folder);
       const name =
         folder +

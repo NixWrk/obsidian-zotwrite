@@ -69,11 +69,14 @@ export const fold = (s: string) =>
     .normalize("NFKC")
     .toLowerCase()
     .replace(/[^\p{L}\d]/gu, "");
+// Zotero Science links in existing notes and exported documents remain valid.
+export const hasFragment = (text: string) =>
+  /obsidian:\/\/(?:zotwrite|science)-fragment\?/.test(text);
 export function link(vault: string, item: string, m: Mark) {
   const data = new URLSearchParams({ vault, item });
   for (const [k, v] of Object.entries(m))
     if (v !== undefined) data.set(k, String(v));
-  return "obsidian://science-fragment?" + data;
+  return "obsidian://zotwrite-fragment?" + data;
 }
 export function esc(s: string) {
   return s.replace(/[\\\x60*_[\]<>@~$|]/g, "\\$&");

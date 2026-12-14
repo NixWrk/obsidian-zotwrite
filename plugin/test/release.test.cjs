@@ -37,9 +37,28 @@ test("Obsidian UI locale, citations and fallback", () => {
   }
 });
 
+test("the repository root exposes a valid ZotWrite manifest for installers", () => {
+  const manifest = require("../../manifest.json");
+  assert.equal(manifest.id, "zotwrite");
+  assert.equal(manifest.name, "ZotWrite");
+  assert.equal(manifest.isDesktopOnly, true);
+  assert.ok(manifest.author && manifest.description);
+  assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
+  assert.equal(manifest.version, require("../package.json").version);
+  assert.equal(
+    require("../../versions.json")[manifest.version],
+    manifest.minAppVersion,
+  );
+  assert.ok(
+    fs
+      .readFileSync("../manifest.json")
+      .equals(fs.readFileSync("dist/zotwrite/manifest.json")),
+  );
+});
+
 test("installable ZIP contains exactly the three release assets with embedded resources", () => {
-  const zip = unzipSync(fs.readFileSync("dist/zotero-science.zip"));
-  const prefix = "zotero-science/";
+  const zip = unzipSync(fs.readFileSync("dist/zotwrite.zip"));
+  const prefix = "zotwrite/";
   const files = ["main.js", "manifest.json", "styles.css"];
   assert.deepEqual(
     Object.keys(zip).sort(),
@@ -51,7 +70,7 @@ test("installable ZIP contains exactly the three release assets with embedded re
     );
   assert.deepEqual(
     JSON.parse(Buffer.from(zip[prefix + "manifest.json"]).toString()),
-    require("../manifest.json"),
+    require("../../manifest.json"),
   );
   const js = Buffer.from(zip[prefix + "main.js"]).toString();
   const packed = JSON.parse(

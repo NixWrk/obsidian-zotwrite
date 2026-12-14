@@ -21,8 +21,8 @@ import {
   ViewPlugin,
   WidgetType,
 } from "@codemirror/view";
-import { type Item, cslTitle, versionLabels } from "./model";
-import type Science from "./main";
+import { type Item, cslTitle, versionLabels, hasFragment } from "./model";
+import type ZotWrite from "./main";
 import { parse } from "./citations";
 import {
   queryLibrary,
@@ -41,7 +41,7 @@ export class Picker extends SuggestModal<Choice> {
   next: HTMLButtonElement;
   total: HTMLElement;
   direct: HTMLInputElement;
-  constructor(public plugin: Science) {
+  constructor(public plugin: ZotWrite) {
     super(plugin.app);
     this.limit = 40;
     this.setPlaceholder(t("query"));
@@ -243,7 +243,7 @@ export class Picker extends SuggestModal<Choice> {
   }
 }
 export class Suggest extends EditorSuggest<Item> {
-  constructor(public plugin: Science) {
+  constructor(public plugin: ZotWrite) {
     super(plugin.app);
   }
   onTrigger(cursor: EditorPosition, editor: Editor) {
@@ -274,11 +274,11 @@ export class Suggest extends EditorSuggest<Item> {
     }
   }
 }
-export const PANEL = "science-bibliography";
+export const PANEL = "zotwrite-bibliography";
 export class Sources extends ItemView {
   constructor(
     leaf: WorkspaceLeaf,
-    public plugin: Science,
+    public plugin: ZotWrite,
   ) {
     super(leaf);
   }
@@ -337,9 +337,7 @@ export class Sources extends ItemView {
         cites.some(
           (c) =>
             !c.pages[c.keys.indexOf(key)] &&
-            text
-              .slice(c.to, c.to + 80)
-              .includes("obsidian://science-fragment?"),
+            hasFragment(text.slice(c.to, c.to + 80)),
         )
       )
         row.createDiv({
@@ -369,7 +367,7 @@ export class Sources extends ItemView {
 class BibliographyWidget extends WidgetType {
   constructor(
     readonly entries: [string, string][],
-    readonly plugin: Science,
+    readonly plugin: ZotWrite,
   ) {
     super();
   }
@@ -391,7 +389,7 @@ class BibliographyWidget extends WidgetType {
   }
 }
 // Multiline replacements must be provided directly by the editor state.
-function referencePreview(plugin: Science) {
+function referencePreview(plugin: ZotWrite) {
   const draw = (s: EditorState) => {
     if (!s.field(editorLivePreviewField, false) || !plugin.catalog)
       return Decoration.none;
@@ -425,7 +423,7 @@ class CiteWidget extends WidgetType {
     readonly label: string,
     readonly missing: boolean,
     readonly keys: string[],
-    readonly plugin: Science,
+    readonly plugin: ZotWrite,
   ) {
     super();
   }
@@ -447,7 +445,7 @@ class CiteWidget extends WidgetType {
     return !this.missing;
   }
 }
-export function live(plugin: Science) {
+export function live(plugin: ZotWrite) {
   function build(view: EditorView) {
     if (!view.state.field(editorLivePreviewField, false) || !plugin.catalog)
       return Decoration.none;
@@ -497,13 +495,13 @@ export function live(plugin: Science) {
 export class Options extends PluginSettingTab {
   constructor(
     app: App,
-    public science: Science,
+    public plugin: ZotWrite,
   ) {
-    super(app, science);
+    super(app, plugin);
   }
   display() {
     const root = this.containerEl,
-      p = this.science;
+      p = this.plugin;
     root.empty();
     globalOptions(root, p);
   }

@@ -55,7 +55,7 @@ export function wordInput(
   );
   if (profile === "local") {
     text = text.replace(
-      /obsidian:\/\/(?:science|zotlit)-fragment\?[^)\s]+/g,
+      /obsidian:\/\/(?:zotwrite|science|zotlit)-fragment\?[^)\s]+/g,
       (url, pos) => {
         const q = new URL(url).searchParams,
           a = byItem.get(q.get("item") || "");

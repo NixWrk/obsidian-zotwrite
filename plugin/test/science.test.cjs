@@ -25,6 +25,21 @@ const items = api.bind([item]),
 const src =
   "> Example $a^2$.\n\n[@example, с. 127] · [PDF](obsidian://science-fragment?vault=Demo&item=BOOK&attachment=PDF&page=5)" +
   api.refsBlock();
+test("new ZotWrite links and previous Science links resolve to the same PDF", () => {
+  const href = api.link("Demo", "BOOK", { attachment: "PDF", page: 5 });
+  assert.match(href, /^obsidian:\/\/zotwrite-fragment\?/);
+  const updated = src.replace("science-fragment", "zotwrite-fragment");
+  for (const note of [src, updated]) {
+    assert.ok(api.hasFragment(note));
+    assert.match(
+      api.wordInput(note, items, "local").text,
+      /example\.pdf#page=5/,
+    );
+    assert.ok(
+      api.wordInput(note, items, "delivery").text.includes("obsidian://"),
+    );
+  }
+});
 test("CSL rendered, code and metadata ignored", () => {
   const cites = api.parse("---\ntitle: [@bad]\n---\n\x60[@bad]\x60\n" + src);
   assert.equal(cites.length, 1);

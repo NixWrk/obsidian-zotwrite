@@ -1,7 +1,7 @@
 const fs = require("node:fs"),
   esbuild = require("esbuild"),
   { deflateRawSync } = require("node:zlib");
-const out = "dist/zotero-science";
+const out = "dist/zotwrite";
 fs.mkdirSync(out, { recursive: true });
 const external = [
   "fs",
@@ -48,13 +48,14 @@ const payload = Object.fromEntries(
   ]),
 );
 build("test/api.ts", "dist/api.cjs");
-const manifest = require("./manifest.json");
+const manifest = require("../manifest.json");
 if (
   manifest.version !== require("./package.json").version ||
-  manifest.id !== "zotero-science"
+  manifest.id !== "zotwrite" ||
+  require("../versions.json")[manifest.version] !== manifest.minAppVersion
 )
   throw Error("Check plugin version and ID");
-fs.copyFileSync("manifest.json", out + "/manifest.json");
+fs.copyFileSync("../manifest.json", out + "/manifest.json");
 const css = fs
   .readFileSync("node_modules/katex/dist/katex.min.css", "utf8")
   .replace(
@@ -116,13 +117,10 @@ build(
 const { zipSync } = require("fflate");
 const release = ["manifest.json", "main.js", "styles.css"];
 fs.writeFileSync(
-  "dist/zotero-science.zip",
+  "dist/zotwrite.zip",
   zipSync(
     Object.fromEntries(
-      release.map((f) => [
-        "zotero-science/" + f,
-        fs.readFileSync(out + "/" + f),
-      ]),
+      release.map((f) => ["zotwrite/" + f, fs.readFileSync(out + "/" + f)]),
     ),
     { level: 3 },
   ),

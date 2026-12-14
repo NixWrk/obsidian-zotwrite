@@ -2,8 +2,6 @@ name: Release Obsidian plugin
 on:
   push:
     tags: ['*.*.*']
-    branches: [main]
-    paths: ['.github/workflows/release.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,7 +22,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(node -p "require('./manifest.json').version")
+          version=$(node -p "require('../manifest.json').version")
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             test "$GITHUB_REF_NAME" = "$version"
@@ -44,7 +42,7 @@ jobs:
           node-version: '22.18.0'
       - name: Check release tag
         if: env.RELEASE_EXISTS != 'yes'
-        run: test "$(node -p "require('./manifest.json').version")" = "$VERSION"
+        run: test "$(node -p "require('../manifest.json').version")" = "$VERSION"
       - run: npm ci --ignore-scripts --legacy-peer-deps
         if: env.RELEASE_EXISTS != 'yes'
       - run: npm run check
@@ -57,7 +55,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd dist
-          sha256sum zotero-science.zip zotero-science/{main.js,manifest.json,styles.css} > SHA256SUMS
+          sha256sum zotwrite.zip zotwrite/{main.js,manifest.json,styles.css} > SHA256SUMS
           gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Zotero Science $VERSION" --notes-file ../RELEASE.md \
-            zotero-science/{main.js,manifest.json,styles.css} zotero-science.zip ThirdParty.txt SHA256SUMS
+            --title "ZotWrite $VERSION" --notes-file ../RELEASE.md \
+            zotwrite/{main.js,manifest.json,styles.css} zotwrite.zip ThirdParty.txt SHA256SUMS

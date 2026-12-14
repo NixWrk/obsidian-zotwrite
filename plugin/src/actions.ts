@@ -10,7 +10,7 @@ import {
   type TFile,
 } from "obsidian";
 import { showPanel } from "@codemirror/view";
-import type Science from "./main";
+import type ZotWrite from "./main";
 import { baseStyle, baseLabel } from "./styles";
 import type { Profile } from "./word";
 
@@ -35,7 +35,7 @@ export class Actions {
   sources: () => Promise<void> = async () => {};
   check = () => {};
   constructor(
-    private p: Science,
+    private p: ZotWrite,
     public search: () => void,
   ) {}
   install() {
@@ -150,7 +150,7 @@ export class Actions {
   }
 }
 
-export function globalOptions(root: HTMLElement, p: Science) {
+export function globalOptions(root: HTMLElement, p: ZotWrite) {
   const toggle = (name: string, key: "start" | "toolbar", desc: string) => {
     new Setting(root)
       .setName(name)
@@ -210,7 +210,7 @@ export function globalOptions(root: HTMLElement, p: Science) {
 }
 export class Preferences extends Modal {
   file?: TFile;
-  constructor(private p: Science) {
+  constructor(private p: ZotWrite) {
     super(p.app);
     this.file = p.note()?.file || undefined;
   }
