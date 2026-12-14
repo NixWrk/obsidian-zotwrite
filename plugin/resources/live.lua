@@ -13,6 +13,7 @@ function Cite(node)
  local rows={}
  for _,c in ipairs(node.citations) do
   local rec=assert(items[c.id],"Missing Zotero item: "..c.id)
+  rec.data.id=rec.id
   local row={id=rec.id,uris={rec.uri},itemData=rec.data}
   local suffix=pandoc.utils.stringify(c.suffix)
   if #suffix>0 then

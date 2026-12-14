@@ -1,3 +1,5 @@
+import { globalOptions } from "./actions";
+import { StateField, type EditorState } from "@codemirror/state";
 import {
   App,
   ItemView,
@@ -5,22 +7,23 @@ import {
   SuggestModal,
   Notice,
   PluginSettingTab,
-  Setting,
   editorLivePreviewField,
+  editorInfoField,
   EditorSuggest,
   EditorPosition,
   Editor,
 } from "obsidian";
 import {
   Decoration,
+  type DecorationSet,
   EditorView,
   ViewPlugin,
   WidgetType,
 } from "@codemirror/view";
-import { type Item, type Attachment, cslTitle } from "./model";
+import { type Item, type Attachment, cslTitle, versionLabels } from "./model";
 import type Science from "./main";
 import { parse } from "./citations";
-type Choice = { item: Item; file?: Attachment };
+type Choice = { item: Item; file?: Attachment; files?: Attachment[] };
 export class Picker extends SuggestModal<Choice> {
   lib = "";
   folder = "";
@@ -86,20 +89,31 @@ export class Picker extends SuggestModal<Choice> {
         continue;
       if (!item.files.length && !words.some((w) => ["html", "pdf"].includes(w)))
         out.push({ item });
-      for (const file of item.files)
-        if (!words.includes(file.kind === "pdf" ? "html" : "pdf"))
-          out.push({ item, file });
+      const files = item.files.filter(
+        (file) => !words.includes(file.kind === "pdf" ? "html" : "pdf"),
+      );
+      if (files.length) out.push({ item, file: files[0], files });
       if (out.length >= 80) break;
     }
     return out;
   }
-  renderSuggestion({ item, file }: Choice, el: HTMLElement) {
+  renderSuggestion({ item, files }: Choice, el: HTMLElement) {
+    const buttons = el.createDiv("zs-pick");
+    const insert = buttons.createEl("button", { text: "Вставить ссылку" });
+    insert.onmousedown = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    insert.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.close();
+      this.onChooseSuggestion({ item }, e);
+    };
     el.createDiv({ text: cslTitle(item) });
     el.createDiv({
       cls: "suggestion-note",
       text: [
-        file?.kind.toUpperCase() || "Только ссылка",
-        file?.lang,
         item.library,
         item.csl.author?.[0]?.family,
         item.csl.issued?.["date-parts"][0][0],
@@ -107,11 +121,27 @@ export class Picker extends SuggestModal<Choice> {
         .filter(Boolean)
         .join(" · "),
     });
-    if (file && item.files.filter((f) => f.kind === file.kind).length > 1)
-      el.createDiv({
-        cls: "suggestion-note",
-        text: file.path.split(/[\\/]/).pop(),
-      });
+    if (files) {
+      const versions = versionLabels(item);
+      const row = el.createDiv("zs-formats");
+      for (const f of files) {
+        const label = versions[item.files.indexOf(f)];
+        const open = row.createEl("button", {
+          text: label,
+          attr: {
+            title: f.path.split(/[\\/]/).pop()!,
+            "aria-label": "Открыть " + label,
+          },
+        });
+        open.onmousedown = insert.onmousedown;
+        open.onclick = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          this.close();
+          void this.plugin.open(item, { attachment: f.key });
+        };
+      }
+    }
   }
   onChooseSuggestion(
     { item, file }: Choice,
@@ -187,9 +217,10 @@ export class Sources extends ItemView {
     }
     const text = note.editor.getValue(),
       list = parse(text);
-    const { bibliography } = this.plugin.format(text);
+    const { bibliography } = this.plugin.format(text, note.file);
     const keys = [...new Set(list.flatMap((c) => c.keys))];
     el.createEl("h4", { text: "Источники · " + keys.length });
+    this.plugin.actions.toolbar(el);
     el.createDiv({
       cls: "zs-meta",
       text:
@@ -238,14 +269,62 @@ export class Sources extends ItemView {
           );
           note.editor.focus();
         };
-      for (const file of item?.files || [])
+      const versions = item ? versionLabels(item) : [];
+      for (const [index, file] of (item?.files || []).entries())
         row.createEl("button", {
-          text: file.kind.toUpperCase() + " " + file.lang,
+          text: versions[index],
           attr: { title: file.path.split(/[\\/]/).pop()! },
         }).onclick = () =>
           void this.plugin.open(item!, { attachment: file.key });
     }
   }
+}
+class BibliographyWidget extends WidgetType {
+  constructor(readonly entries: [string, string][]) {
+    super();
+  }
+  eq(other: BibliographyWidget) {
+    return JSON.stringify(this.entries) === JSON.stringify(other.entries);
+  }
+  toDOM(view: EditorView) {
+    const root = view.dom.ownerDocument.createElement("div");
+    root.className = "zs-bibliography";
+    for (const [key, text] of this.entries) {
+      const line = root.createDiv({ text });
+      line.dataset.cite = key;
+    }
+    return root;
+  }
+}
+// Multiline replacements must be provided directly by the editor state.
+function referencePreview(plugin: Science) {
+  const draw = (s: EditorState) => {
+    if (!s.field(editorLivePreviewField, false) || !plugin.catalog)
+      return Decoration.none;
+    const body = s.doc.toString();
+    const m = /^::: \{#refs\}[ \t]*\n:::[ \t]*$/m.exec(body);
+    if (!m) return Decoration.none;
+    const end = m.index + m[0].length;
+    if (s.selection.ranges.some((r) => r.from <= end && r.to >= m.index))
+      return Decoration.none;
+    const { bibliography } = plugin.format(
+      body,
+      s.field(editorInfoField, false)?.file,
+    );
+    if (!bibliography.size) return Decoration.none;
+    const widget = new BibliographyWidget([...bibliography]);
+    return Decoration.set([
+      Decoration.replace({ widget, block: true }).range(m.index, end),
+    ]);
+  };
+  return StateField.define<DecorationSet>({
+    create: () => Decoration.none,
+    update: (value, tr) =>
+      tr.docChanged || tr.selection || !tr.effects.length
+        ? draw(tr.state)
+        : value,
+    provide: (f) => EditorView.decorations.from(f),
+  });
 }
 class CiteWidget extends WidgetType {
   constructor(
@@ -272,7 +351,10 @@ export function live(plugin: Science) {
     if (!view.state.field(editorLivePreviewField, false) || !plugin.catalog)
       return Decoration.none;
     const body = view.state.doc.toString(),
-      { labels } = plugin.format(body);
+      { labels } = plugin.format(
+        body,
+        view.state.field(editorInfoField, false)?.file,
+      );
     return Decoration.set(
       parse(body)
         .filter(
@@ -289,24 +371,27 @@ export function live(plugin: Science) {
         }),
     );
   }
-  return ViewPlugin.fromClass(
-    class {
-      decorations;
-      constructor(view: EditorView) {
-        this.decorations = build(view);
-      }
-      update(update) {
-        if (
-          update.docChanged ||
-          update.selectionSet ||
-          update.viewportChanged ||
-          update.transactions.length
-        )
-          this.decorations = build(update.view);
-      }
-    },
-    { decorations: (v) => v.decorations },
-  );
+  return [
+    referencePreview(plugin),
+    ViewPlugin.fromClass(
+      class {
+        decorations;
+        constructor(view: EditorView) {
+          this.decorations = build(view);
+        }
+        update(update) {
+          if (
+            update.docChanged ||
+            update.selectionSet ||
+            update.viewportChanged ||
+            update.transactions.length
+          )
+            this.decorations = build(update.view);
+        }
+      },
+      { decorations: (v) => v.decorations },
+    ),
+  ];
 }
 export class Options extends PluginSettingTab {
   constructor(
@@ -319,46 +404,6 @@ export class Options extends PluginSettingTab {
     const root = this.containerEl,
       p = this.science;
     root.empty();
-    new Setting(root)
-      .setName("Запускать Zotero свёрнутым")
-      .setDesc("Уже открытое окно остаётся без изменений.")
-      .addToggle((t) =>
-        t.setValue(p.settings.start).onChange(async (v) => {
-          p.settings.start = v;
-          await p.persist();
-        }),
-      );
-    for (const [key, name] of [
-      ["csl", "Стиль CSL"],
-      ["template", "Шаблон Word (.docx)"],
-      ["before", "Титульный лист"],
-      ["after", "Приложение"],
-    ] as const) {
-      new Setting(root)
-        .setName(name)
-        .setDesc(
-          "Файл в хранилище. Пустое поле возвращает стандартное оформление.",
-        )
-        .addDropdown((d) => {
-          d.addOption("", "По умолчанию");
-          for (const f of this.app.vault
-            .getFiles()
-            .filter((f) => f.extension === (key === "csl" ? "csl" : "docx")))
-            d.addOption(f.path, f.path);
-          d.setValue(p.settings[key]);
-          d.onChange(async (v) => {
-            p.settings[key] = v;
-            await p.resources();
-            await p.persist();
-            p.update();
-          });
-        });
-    }
-    new Setting(root)
-      .setName("Каталог Zotero")
-      .setDesc(p.statusEl.getText())
-      .addButton((b) =>
-        b.setButtonText("Обновить").onClick(() => void p.refresh(true)),
-      );
+    globalOptions(root, p);
   }
 }

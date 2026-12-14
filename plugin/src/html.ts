@@ -53,9 +53,9 @@ export function renderHtml(root: HTMLElement, source: string, fileKey: string) {
     )
       return;
     const raw =
-      src.dataset.z2mTex ||
-      src.dataset.tex ||
-      src.dataset.latex ||
+      src.getAttribute("data-z2m-tex") ||
+      src.getAttribute("data-tex") ||
+      src.getAttribute("data-latex") ||
       (tag === "math" || src.classList.contains("katex")
         ? src.querySelector('annotation[encoding="application/x-tex"]')
             ?.textContent
@@ -193,9 +193,17 @@ export function serialize(range: Range, fn: (s: string) => string = esc) {
       return "\n\n" + inner + "\n\n";
     return inner + (["td", "th"].includes(el.localName) ? " " : "");
   };
-  return walk(r.cloneContents())
-    .replace(/ *\n[ \t]*\n(?:[ \t]*\n)*/g, "\n\n")
-    .trim();
+  return (
+    walk(r.cloneContents())
+      .replace(/ *\n[ \t]*\n(?:[ \t]*\n)*/g, "\n\n")
+      // Some converters emit the equation number as its own display block.
+      .replace(
+        /\$\$\n([^$]+?)\n\$\$\s+\$\$\n\((\d+(?:[.-]\d+)*)\)\n\$\$/g,
+        (raw, eq, n) =>
+          eq.includes("\\tag") ? raw : "$$\n" + eq + "\\tag{" + n + "}\n$$",
+      )
+      .trim()
+  );
 }
 export function offsets(root: HTMLElement, r: Range) {
   const pre = r.cloneRange();
@@ -230,43 +238,6 @@ export function highlight(root: HTMLElement, selector: string) {
   root.querySelector(".zs-hit")?.scrollIntoView({ block: "center" });
   return parts.length > 0;
 }
-// Never infer a translation by paragraph position alone. Match unique anchors.
-export function originalBlock(el: Element, html: string) {
-  const p = el.closest<HTMLElement>("p,li,blockquote");
-  if (!p) return;
-  const t = el.ownerDocument.createElement("template");
-  t.innerHTML = html;
-  const evidence = (n: Element) =>
-    Array.from(
-      n.querySelectorAll("[data-z2m-tex],a[href*='#'],[data-md],[data-target]"),
-    ).map((x) => {
-      const tex = x.getAttribute("data-z2m-tex");
-      return tex
-        ? formula(tex).md
-        : x.getAttribute("data-md") ||
-            x.getAttribute("data-target") ||
-            x.getAttribute("href")!.split("#")[1];
-    });
-  const anchors = evidence(p);
-  if (!anchors.length || (!p.dataset.sourceId && new Set(anchors).size < 2))
-    return;
-  const matches = (e: Element) =>
-    JSON.stringify(evidence(e)) === JSON.stringify(anchors);
-  if (
-    Array.from(
-      p.closest(".zs-article")?.querySelectorAll("p,li,blockquote") || [],
-    ).filter(matches).length !== 1
-  )
-    return;
-  const candidates = Array.from(
-    t.content.querySelectorAll("p,li,blockquote"),
-  ).filter(
-    (x) => (!p.dataset.sourceId || x.id === p.dataset.sourceId) && matches(x),
-  );
-  if (candidates.length !== 1) return;
-  const other = candidates[0];
-  return clean(other.textContent || "");
-}
 // A formula from the PDF text layer is often scrambled. Require both surrounding
 // text anchors in one paragraph before substituting the HTML source.
 export function restoreMath(
@@ -284,7 +255,7 @@ export function restoreMath(
     const data = Array.from(
       p.querySelectorAll<HTMLElement>("[data-z2m-tex]"),
     ).map((node) => {
-      const md = formula(node.dataset.z2mTex!).md;
+      const md = formula(node.getAttribute("data-z2m-tex")!).md;
       node.replaceWith("\uFFFC");
       return md;
     });

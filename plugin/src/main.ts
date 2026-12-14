@@ -25,11 +25,15 @@ import {
   type Clip,
   type Item,
   type Mark,
+  type Hit,
 } from "./model";
 import { completeCitation, findPage, printed, pdfRefs } from "./match";
-import { originalBlock, linkNumbers, restoreMath } from "./html";
+import { linkNumbers, restoreMath } from "./html";
+import { align, translationContext, findParagraph } from "./alignment";
 import { Reader, READER } from "./reader";
 import { Sources, PANEL, Picker, Options, live, Suggest } from "./ui";
+import { Styles, baseStyle } from "./styles";
+import { Actions, Preferences } from "./actions";
 import { IndexCache } from "./pdf";
 import { wordInput, type Profile } from "./word";
 import { joinDocx } from "./join";
@@ -38,6 +42,7 @@ import { readZip } from "./vendor/system/zip";
 export default class Science extends Plugin {
   dir = "";
   settings = {
+    toolbar: true,
     start: true,
     csl: "",
     template: "",
@@ -57,6 +62,10 @@ export default class Science extends Plugin {
   exporting?: Worker;
   closed = false;
   style = "";
+  styles!: Styles;
+  actions!: Actions;
+  custom = new Map<string, string>();
+  refreshing = new Set<string>();
   locale = "";
   template!: Buffer;
   timer = 0;
@@ -88,21 +97,55 @@ export default class Science extends Plugin {
         );
       return fs.readFile(join(this.dir, fallback));
     };
-    this.style = (await read(this.settings.csl, "default.csl")).toString();
+    this.styles.cache.clear();
+    this.custom.clear();
+    this.refreshing.clear();
+    try {
+      this.style = await this.styles.load(this.settings.csl);
+    } catch (e) {
+      this.warn(e);
+      this.style = await this.styles.load(baseStyle);
+    }
     this.template = await read(this.settings.template, "reference.docx");
     this.locale = await fs.readFile(join(this.dir, "ru.xml"), "utf8");
     this.memo = undefined;
   }
-  format(text: string) {
+  styleKey(file?: TFile | null) {
+    const key =
+      file && this.app.metadataCache.getFileCache(file)?.frontmatter?.csl;
+    return typeof key === "string" && key ? key : this.settings.csl;
+  }
+  format(text: string, file?: TFile | null) {
+    const name = this.styleKey(file);
+    let style = this.style;
+    if (name && name !== this.settings.csl) {
+      style = this.custom.get(name) || "";
+      if (!this.custom.has(name) && !this.refreshing.has(name)) {
+        this.refreshing.add(name);
+        const req = this.styles.load(name);
+        void req
+          .catch((e) => {
+            this.warn(e);
+            return "";
+          })
+          .then((xml) => {
+            if (!this.closed && this.styles.cache.get(name) === req) {
+              this.custom.set(name, xml);
+              this.refreshing.delete(name);
+              this.update();
+            }
+          });
+      }
+    }
     const found = parse(text),
-      key = JSON.stringify(found.map((c) => c.raw));
+      key = JSON.stringify([name, ...found.map((c) => c.raw)]);
     if (this.memo?.key === key) return this.memo.value;
     let value = {
       labels: new Map<string, string>(),
       bibliography: new Map<string, string>(),
     };
     try {
-      value = renderCitations(found, this.items, this.style, this.locale);
+      if (style) value = renderCitations(found, this.items, style, this.locale);
     } catch (e) {
       this.warn("Ошибка CSL · " + e);
     }
@@ -115,6 +158,8 @@ export default class Science extends Plugin {
       throw Error("Требуется локальное хранилище");
     this.dir = join(vault.adapter.getBasePath(), this.manifest.dir!);
     Object.assign(this.settings, (await this.loadData()) || {});
+    this.styles = new Styles(this.app, this.dir);
+    await this.styles.discover();
     await this.resources();
     this.statusEl = this.addStatusBarItem();
     this.statusEl.setText("Zotero · Чтение…");
@@ -128,6 +173,8 @@ export default class Science extends Plugin {
     };
     this.statusEl.onclick = search;
     this.addRibbonIcon("library", "Найти статью в Zotero", search);
+    this.actions = new Actions(this, search);
+    this.actions.install();
     this.registerView(READER, (l) => new Reader(l, this));
     this.registerView(PANEL, (l) => new Sources(l, this));
     this.addSettingTab(new Options(this.app, this));
@@ -137,60 +184,65 @@ export default class Science extends Plugin {
       hotkeys: [{ modifiers: ["Mod", "Shift"], key: "J" }],
       callback: search,
     });
+    this.actions.sources = async () => {
+      const pane = w.getLeavesOfType(PANEL)[0] || w.getRightLeaf(false);
+      if (pane) {
+        await pane.setViewState({ type: PANEL, active: true });
+        await w.revealLeaf(pane);
+      }
+    };
     this.addCommand({
       id: "sources",
       name: "Источники заметки",
-      callback: async () => {
-        const pane = w.getLeavesOfType(PANEL)[0] || w.getRightLeaf(false);
-        if (pane) {
-          await pane.setViewState({ type: PANEL, active: true });
-          await w.revealLeaf(pane);
-        }
-      },
+      callback: this.actions.sources,
+    });
+    this.addCommand({
+      id: "preferences",
+      name: "Оформление заметки и общие настройки",
+      callback: () => new Preferences(this).open(),
     });
     this.addCommand({
       id: "refresh",
       name: "Обновить каталог",
       callback: () => void this.refresh(true),
     });
+    this.actions.check = () => {
+      const text = this.note()?.editor.getValue();
+      if (!text) return;
+      const groups = parse(text);
+      const keys = new Set(groups.flatMap((g) => g.keys));
+      const lost = [...keys].filter((k) => !this.items.has(k));
+      const aliases = [...keys].filter(
+        (k) => this.items.has(k) && this.items.get(k)?.cite !== k,
+      );
+      const noPage = text
+        .split("\n")
+        .filter(
+          (l) =>
+            l.includes("obsidian://science-fragment?") &&
+            parse(l).some((g) => g.pages.some((x) => !x)),
+        ).length;
+      new Notice(
+        [
+          "Работ в тексте · " + keys.size,
+          "Без печатной страницы · " + noPage,
+          lost.length ? "Не найдены · " + lost.join(", ") : "Все ключи найдены",
+          aliases.length ? "Прежние ключи · " + aliases.join(", ") : "",
+        ]
+          .filter(Boolean)
+          .join("\n"),
+        9000,
+      );
+    };
     this.addCommand({
       id: "check",
       name: "Проверить источники перед отправкой",
-      callback: () => {
-        const text = this.note()?.editor.getValue();
-        if (!text) return;
-        const groups = parse(text);
-        const keys = new Set(groups.flatMap((g) => g.keys));
-        const lost = [...keys].filter((k) => !this.items.has(k));
-        const aliases = [...keys].filter(
-          (k) => this.items.has(k) && this.items.get(k)?.cite !== k,
-        );
-        const noPage = text
-          .split("\n")
-          .filter(
-            (l) =>
-              l.includes("obsidian://science-fragment?") &&
-              parse(l).some((g) => g.pages.some((x) => !x)),
-          ).length;
-        new Notice(
-          [
-            "Работ в тексте · " + keys.size,
-            "Без печатной страницы · " + noPage,
-            lost.length
-              ? "Не найдены · " + lost.join(", ")
-              : "Все ключи найдены",
-            aliases.length ? "Прежние ключи · " + aliases.join(", ") : "",
-          ]
-            .filter(Boolean)
-            .join("\n"),
-          9000,
-        );
-      },
+      callback: this.actions.check,
     });
     for (const [id, title] of [
       ["delivery", "Передача"],
       ["local", "Локальные файлы"],
-      ["editing", "Поля Zotero (эксперимент)"],
+      ["editing", "Живые ссылки Zotero"],
     ] as const) {
       this.addCommand({
         id: "word-" + id,
@@ -207,6 +259,34 @@ export default class Science extends Plugin {
       }),
     );
     this.registerEvent(w.on("editor-change", () => this.schedule()));
+    const changed = new WeakMap<TFile, string>();
+    this.registerEvent(
+      this.app.metadataCache.on("changed", (file, _data, cache) => {
+        const key = String(cache.frontmatter?.csl || "");
+        if (
+          (changed.get(file) ?? "") !== key ||
+          (!changed.has(file) &&
+            w
+              .getLeavesOfType("markdown")
+              .some((l) => (l.view as MarkdownView).file === file))
+        ) {
+          changed.set(file, key);
+          this.update();
+        }
+      }),
+    );
+    this.registerEvent(
+      vault.on("modify", (f) => {
+        if (
+          f instanceof TFile &&
+          f.extension === "csl" &&
+          this.styles.cache.has(f.path)
+        )
+          void this.resources()
+            .then(() => this.update())
+            .catch((e) => this.warn(e));
+      }),
+    );
     this.registerEvent(
       w.on("editor-paste", (evt, editor, info) => {
         const c = this.clipboard;
@@ -275,6 +355,7 @@ export default class Science extends Plugin {
       if (!(file instanceof TFile) || !this.catalog) return;
       const { labels, bibliography } = this.format(
         await vault.cachedRead(file),
+        file,
       );
       for (const p of el.querySelectorAll("p"))
         if (/^:::\s*\{#refs\}\s*:::$/.test(p.textContent?.trim() || "")) {
@@ -540,30 +621,36 @@ export default class Science extends Plugin {
         }
         value = make(q, printed(page, item.csl.page || "", ix.pages));
       } else {
+        const node = clip.range.commonAncestorContainer;
+        const parent =
+          node.nodeType === 1 ? (node as Element) : node.parentElement;
+        const context =
+          (clip.file.lang === "RU" || /[а-яё]{3}/i.test(clip.plain)) && parent
+            ? translationContext(parent)
+            : undefined;
         const indices = await this.cache.all(item.files);
         if (!indices.length) return;
         let hit = findPage(clip.plain, indices, item.csl.page);
         let blockMatch = false;
-        if (!hit && clip.file.lang === "RU") {
+        if (!hit && context) {
           const originals = item.files.filter(
-            (f) => f.lang === "EN" && f.kind === "html",
+            (f) =>
+              f.lang !== "RU" && f.kind === "html" && f.key !== clip.file.key,
           );
-          const parent =
-            clip.range.startContainer.nodeType === 1
-              ? (clip.range.startContainer as Element)
-              : clip.range.startContainer.parentElement;
-          if (originals.length === 1 && parent) {
-            const orig = originalBlock(
-              parent,
-              await fs.readFile(originals[0].path, "utf8"),
+          const matches = new Map<string, Hit>();
+          for (const original of originals) {
+            const orig = align(
+              context,
+              await fs.readFile(original.path, "utf8"),
             );
-            if (orig) {
-              const translated = findPage(orig, indices, item.csl.page);
-              if (translated && translated.page === translated.end) {
-                hit = translated;
-                blockMatch = true;
-              }
-            }
+            if (!orig || !/[a-z]{3}/i.test(orig) || /[а-яё]{3}/i.test(orig))
+              continue;
+            const translated = findParagraph(orig, indices, item.csl.page);
+            if (translated) matches.set(JSON.stringify(translated), translated);
+          }
+          if (matches.size === 1) {
+            hit = [...matches.values()][0];
+            blockMatch = true;
           }
         }
         if (!hit) {
@@ -574,7 +661,7 @@ export default class Science extends Plugin {
         const end =
           hit.end === hit.page
             ? hit.stop
-            : ix.pages[hit.page - 1].display.length;
+            : (hit.firstStop ?? ix.pages[hit.page - 1].display.length);
         const mark = {
           attachment: hit.attachment,
           page: hit.page,
@@ -596,7 +683,7 @@ export default class Science extends Plugin {
             url({
               attachment: hit.attachment,
               page: hit.end,
-              selection: "0," + hit.stop,
+              selection: (hit.endStart ?? 0) + "," + hit.stop,
             }) +
             ")";
         value = make(body, hit.locator, extra);
@@ -652,13 +739,11 @@ export default class Science extends Plugin {
       const doc = await parts("reference-doc", "");
       if (doc.length) template = Buffer.from(doc[0].bytes);
     }
-    let style = this.style;
-    if (typeof styleFile === "string") {
-      const csl = v.getAbstractFileByPath(normalizePath(styleFile));
-      if (csl instanceof TFile && csl.extension === "csl")
-        style = await v.read(csl);
-      else throw Error("Стиль CSL заметки недоступен · " + styleFile);
-    }
+    const style = await this.styles.load(
+      typeof styleFile === "string" && styleFile
+        ? styleFile
+        : this.settings.csl,
+    );
     const images: Record<string, Blob> = {};
     for (const match of Array.from(
       input.text.matchAll(
@@ -734,7 +819,14 @@ export default class Science extends Plugin {
           (doc.warnings.length
             ? "\n" + doc.warnings.slice(0, 2).join("\n")
             : "") +
-          (input.live ? "\nВ Word выполните Zotero → Refresh" : ""),
+          (input.live ? "\nВ Word выполните Zotero → Refresh" : "") +
+          (input.live &&
+          style.includes("/styles/gost-r-7-0-5-2008-numeric-alphabetical<") &&
+          !this.styles.local.has(
+            "zotero:gost-r-7-0-5-2008-numeric-alphabetical",
+          )
+            ? "\nГОСТ не найден в Zotero. При обновлении может потребоваться установка стиля."
+            : ""),
         9000,
       );
     } finally {

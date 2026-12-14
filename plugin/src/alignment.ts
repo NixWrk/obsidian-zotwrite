@@ -1,0 +1,221 @@
+import { clean, fold } from "./model";
+import { findPage, type Index } from "./match";
+const blocks = "p,li,blockquote";
+type Block = { text: string; keys: string[]; id: string };
+function describe(n: Element): Block {
+  const keys = new Set<string>();
+  const copy = n.cloneNode(true) as Element;
+  for (const x of copy.querySelectorAll("script,style,[hidden],noscript"))
+    x.remove();
+  for (const x of copy.querySelectorAll(
+    "[data-target],a[href*='#'],[data-md],[data-z2m-tex],[data-tex],[data-latex]",
+  )) {
+    const ref =
+      x.getAttribute("data-target") || x.getAttribute("href")?.split("#")[1];
+    const math =
+      x.getAttribute("data-md") ||
+      x.getAttribute("data-z2m-tex") ||
+      x.getAttribute("data-tex") ||
+      x.getAttribute("data-latex");
+    if (ref) keys.add("ref:" + ref);
+    if (math)
+      keys.add(
+        "tex:" +
+          math
+            .trim()
+            .replace(/^(?:\\[[(]|\$+)|(?:\\[\])]|[$]+)$/g, "")
+            .replace(/\s/g, ""),
+      );
+    if (math) x.replaceWith(" ");
+  }
+  const text = clean(copy.textContent || "");
+  for (const x of copy.querySelectorAll("[data-target],a[href*='#']"))
+    x.replaceWith(" ");
+  for (const word of copy.textContent?.match(
+    /[A-Za-z][A-Za-z0-9-]{2,}|\d+(?:[.,]\d+)?/g,
+  ) || []) {
+    if (/^\d/.test(word)) keys.add("n:" + word.replace(",", "."));
+    else if (/[A-Z]/.test(word)) keys.add("w:" + word);
+  }
+  return {
+    id: n.getAttribute("data-source-id") || n.id,
+    keys: [...keys],
+    text,
+  };
+}
+function paragraphs(root: ParentNode) {
+  return Array.from(root.querySelectorAll(blocks)).filter(
+    (n) => !n.querySelector(blocks) && !n.closest("table,nav,footer,[hidden]"),
+  );
+}
+function positions(list: Block[]) {
+  const map = new Map<string, number>();
+  list.forEach((b, i) => {
+    for (const k of [...b.keys, ...(b.id ? ["id:" + b.id] : [])])
+      map.set(k, map.has(k) ? -1 : i);
+  });
+  return map;
+}
+export function translationContext(el: Element) {
+  const p = el.closest(blocks),
+    root = p?.closest(".zs-article");
+  if (!p || !root) return;
+  const nodes = paragraphs(root),
+    index = nodes.indexOf(p);
+  if (index < 0) return;
+  const source = nodes.map(describe);
+  return { source, index, doc: el.ownerDocument };
+}
+export function align(
+  ctx: NonNullable<ReturnType<typeof translationContext>>,
+  html: string,
+) {
+  const { source, index, doc } = ctx;
+  const t = doc.createElement("template");
+  t.innerHTML = html;
+  const other = paragraphs(
+    t.content.querySelector("article,main") || t.content,
+  ).map(describe);
+  const a = positions(source),
+    b = positions(other);
+  // A figure can occur many times but a reference sequence can still be unique.
+  function sequence(block: Block) {
+    const refs = block.keys.filter((k) => /^(ref:|tex:)/.test(k));
+    return refs.length > 1 ? JSON.stringify(refs) : "";
+  }
+  const sig = sequence(source[index]);
+  const seq =
+    sig && source.filter((x) => sequence(x) === sig).length === 1
+      ? other.flatMap((x, i) => (sequence(x) === sig ? [i] : []))
+      : [];
+  function anchor(i: number) {
+    const block = source[i];
+    const hits = new Set<number>();
+    for (const key of [
+      ...block.keys,
+      ...(block.id ? ["id:" + block.id] : []),
+    ]) {
+      const n = b.get(key) ?? -1;
+      if (a.get(key) === i && n >= 0) hits.add(n);
+    }
+    if (hits.size > 1) return -2;
+    return [...hits][0] ?? -1;
+  }
+  const current = source[index];
+  let direct = anchor(index);
+  if (direct === -2) return;
+  if (seq.length === 1) {
+    if (direct >= 0 && direct !== seq[0]) return;
+    direct = seq[0];
+  }
+  // Bracket an unmarked paragraph between independent, unique landmarks.
+  function neighbor(dir: number) {
+    for (let d = 1; d <= 8; d++) {
+      const i = index + d * dir;
+      if (!source[i]) break;
+      const target = anchor(i);
+      if (target === -2) break;
+      if (target >= 0) return target - d * dir;
+    }
+  }
+  const left = neighbor(-1),
+    right = neighbor(1);
+  const bracket = left !== undefined && left === right;
+  const j = direct >= 0 ? direct : bracket ? left! : -1;
+  const match = other[j];
+  if (
+    !match ||
+    !match.text ||
+    (current.id && match.id && current.id !== match.id)
+  )
+    return;
+  if (bracket && j !== left) return;
+  const shared = current.keys.filter((k) => match.keys.includes(k));
+  const sameId = current.id && current.id === match.id;
+  const informative = shared.some((k) => !/^n:\d{1,2}$/.test(k));
+  const strong = informative && (shared.length >= 2 || sameId);
+  if (!strong && !bracket && !(informative && (left === j || right === j)))
+    return;
+  if (!strong) {
+    const core = (k: string) => /^(ref:|tex:|n:)/.test(k);
+    if (
+      current.keys.some((k) => core(k) && !shared.includes(k)) ||
+      match.keys.some((k) => core(k) && !shared.includes(k))
+    )
+      return;
+    const ratio = current.text.length / Math.max(1, match.text.length);
+    if (ratio < 0.45 || ratio > 2.3) return;
+  }
+  if (other.filter((p) => p.text === match.text).length !== 1) return;
+  return match.text;
+}
+export function originalBlock(el: Element, html: string) {
+  const ctx = translationContext(el);
+  return ctx && align(ctx, html);
+}
+// Equations, reference marks and page furniture can interrupt a PDF text layer.
+// Both boundaries must be unique and span at most two consecutive sheets.
+export function findParagraph(text: string, indices: Index[], pages = "") {
+  const exact = findPage(text, indices, pages);
+  if (exact) return exact;
+  const s = fold(text);
+  if (s.length < 100) return;
+  const first = findPage(s.slice(0, 44), indices, pages),
+    last = findPage(s.slice(-44), indices, pages);
+  if (
+    !first ||
+    !last ||
+    first.attachment !== last.attachment ||
+    first.page !== first.end ||
+    last.page !== last.end ||
+    last.page < first.page ||
+    last.page > first.page + 1 ||
+    (first.page === last.page && last.start < first.stop)
+  )
+    return;
+  const all = indices.find((x) => x.attachment === first.attachment)!.pages;
+  const page = all[first.page - 1],
+    end = all[last.page - 1];
+  // Text extraction may put a whole unrelated column or footer between sheets.
+  // Only keep the two exact runs if together they account for the full text.
+  if (page !== end) {
+    const a = page.flat.indexOf(s.slice(0, 44)),
+      b = end.flat.indexOf(s.slice(-44)) + 44;
+    let prefix = 44,
+      suffix = 44;
+    while (prefix < s.length && page.flat[a + prefix] === s[prefix]) prefix++;
+    while (
+      suffix < s.length &&
+      end.flat[b - suffix - 1] === s[s.length - suffix - 1]
+    )
+      suffix++;
+    if (prefix + suffix < s.length || prefix + suffix > s.length + 3) return;
+    const locator =
+      first.locator && last.locator && +first.locator + 1 === +last.locator
+        ? first.locator + "–" + last.locator
+        : undefined;
+    return {
+      ...first,
+      end: last.page,
+      stop: last.stop,
+      locator,
+      firstStop: page.map[a + prefix - 1] + 1,
+      endStart: end.map[b - (s.length - prefix)],
+    };
+  }
+  const span = fold(page.display.slice(first.start, last.stop));
+  if (span.length > s.length * 1.35 || span.length < s.length * 0.8) return;
+  const chunks = s.match(/.{20}/gu)!;
+  let at = 0;
+  if (
+    chunks.filter((c) => {
+      const pos = span.indexOf(c, at);
+      if (pos < 0) return false;
+      at = pos + c.length;
+      return true;
+    }).length <
+    chunks.length * 0.65
+  )
+    return;
+  return { ...first, stop: last.stop };
+}

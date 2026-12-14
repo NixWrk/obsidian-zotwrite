@@ -7,6 +7,7 @@ import {
   type Clip,
   type Mark,
   cslTitle,
+  versionLabels,
   clean,
 } from "./model";
 import { renderHtml, serialize, offsets, highlight, linkNumbers } from "./html";
@@ -62,20 +63,50 @@ export class Reader extends ItemView {
       return;
     }
     this.item = item;
-    const bar = root.createDiv("zs-toolbar");
-    const select = bar.createEl("select", {
-      attr: { "aria-label": "Версия статьи" },
+    const heading = root.createDiv("zs-heading");
+    heading.createSpan({
+      text: cslTitle(item),
+      attr: { title: cslTitle(item) },
     });
-    for (const f of item.files)
-      select.createEl("option", {
-        text: [f.kind.toUpperCase(), f.lang, f.path.split(/[\\/]/).pop()]
-          .filter(Boolean)
-          .join(" · "),
-        value: f.key,
+    const cite = heading.createEl("button", { text: "Вставить ссылку" });
+    cite.onclick = () => {
+      const note = this.plugin.note();
+      if (note) this.plugin.insert(note, item);
+      else new Notice("Откройте заметку для редактирования");
+    };
+    const bar = root.createDiv("zs-toolbar");
+    const tabs = bar.createDiv("zs-tabs");
+    const labels = versionLabels(item);
+    if (item.files.length <= 4) {
+      for (const [i, f] of item.files.entries()) {
+        const tab = tabs.createEl("button", {
+          text: labels[i],
+          attr: {
+            "aria-pressed": String(f.key === file.key),
+            title: f.path.split(/[\\/]/).pop()!,
+          },
+        });
+        tab.onclick = () => {
+          if (f.key !== file.key)
+            void this.plugin.open(item, { attachment: f.key });
+        };
+      }
+    } else {
+      tabs.remove();
+      const select = bar.createEl("select", {
+        attr: { "aria-label": "Версия статьи" },
       });
-    select.value = file.key;
-    select.onchange = () =>
-      void this.plugin.open(item, { attachment: select.value });
+      for (const f of item.files)
+        select.createEl("option", {
+          text: [f.kind.toUpperCase(), f.lang, f.path.split(/[\\/]/).pop()]
+            .filter(Boolean)
+            .join(" · "),
+          value: f.key,
+        });
+      select.value = file.key;
+      select.onchange = () =>
+        void this.plugin.open(item, { attachment: select.value });
+    }
     const controls = bar.createDiv("zs-controls"),
       scroller = root.createDiv("zs-scroll");
     const article = scroller.createDiv(
@@ -266,7 +297,17 @@ export class Reader extends ItemView {
     const doc = article.ownerDocument,
       win = doc.defaultView!;
     const handle = doc.createElement("button");
-    handle.textContent = "⠿ Перетащить цитату";
+    handle.textContent = "⠿ Вставить цитату";
+    handle.title =
+      "Нажмите для вставки в заметку или перетащите в нужное место";
+    handle.onkeydown = (e) => {
+      if (clip && (e.key === "Enter" || e.key === " ")) {
+        e.preventDefault();
+        const dest = this.plugin.note();
+        if (dest) this.plugin.insert(dest, clip.item, clip);
+        clear();
+      }
+    };
     handle.className = "zs-drag";
     let clip: Clip | undefined,
       dragging = false,
@@ -277,8 +318,9 @@ export class Reader extends ItemView {
       dragging = false;
       win.cancelAnimationFrame(frame);
     };
-    const refresh = () => {
+    const refresh = (evt: PointerEvent) => {
       if (dragging) return;
+      if (!article.contains(evt.target as Node)) return clear();
       win.cancelAnimationFrame(frame);
       frame = win.requestAnimationFrame(() => {
         clip = capture();

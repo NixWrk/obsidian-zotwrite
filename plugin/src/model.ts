@@ -48,6 +48,8 @@ export type Clip = {
 };
 export type Page = { number: number; label?: string; text: string };
 export type Hit = {
+  firstStop?: number;
+  endStart?: number;
   page: number;
   end: number;
   start: number;
@@ -76,12 +78,28 @@ export function esc(s: string) {
   return s.replace(/[\\\x60*_[\]<>@~$|]/g, "\\$&");
 }
 export const cslTitle = (item: Item) => item.csl.title || item.cite;
+export function versionLabels(item: Item) {
+  const raw = item.files.map((f) =>
+    [f.kind.toUpperCase(), f.lang].filter(Boolean).join(" "),
+  );
+  return raw.map((s, i) =>
+    raw.indexOf(s) === raw.lastIndexOf(s)
+      ? s
+      : s + " · " + (1 + raw.slice(0, i).filter((x) => x === s).length),
+  );
+}
 export const cite = (key: string, page?: string) =>
   "[@" + key + (page ? ", с. " + page : "") + "]";
 export function mdQuote(body: string) {
-  return body
-    .trim()
-    .split("\n")
-    .map((line) => "> " + line)
-    .join("\n");
+  return (
+    body
+      .trim()
+      // Live Preview can display literal quote markers inside multiline math.
+      .replace(/\$\$\n([^$]+?)\n\$\$/g, (raw, eq) =>
+        eq.includes("%") ? raw : "$$" + eq.replace(/\s*\n\s*/g, " ") + "$$",
+      )
+      .split("\n")
+      .map((line) => "> " + line)
+      .join("\n")
+  );
 }

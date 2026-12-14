@@ -31,14 +31,29 @@ export function wordInput(
     text = text.slice(0, c.from) + value + text.slice(c.to);
   }
   text = text.replace(/^---\r?\n[\s\S]*?\n(?:---|\.\.\.)(?:\r?\n|$)/, "");
-  // Move equation tags outside the mathematical expression for Word's OMML writer.
-  text = text.replace(/\$\$([\s\S]*?)\$\$/g, (_, s) => {
-    const m = /\\tag\*?\{([^{}]+)\}/.exec(s);
-    if (!m) return _;
-    const inner = s.replace(m[0], "").trim();
-    if (!inner) return "(" + m[1] + ")";
-    return "$$" + inner + "$$ (" + m[1] + ")";
-  });
+  // Pandoc splits trailing prose off display math. Keep a plain number in OMML.
+  text = text.replace(
+    /(^[ \t]*(?:>[ \t]?)+)?\$\$([\s\S]*?)\$\$/gm,
+    (_, prefix = "", s: string) => {
+      const m = /\\tag\*?\{([^{}]+)\}/.exec(s);
+      if (!m) return _;
+      const body = prefix
+        ? s
+            .split("\n")
+            .map((line, i) =>
+              i && line.startsWith(prefix) ? line.slice(prefix.length) : line,
+            )
+            .join("\n")
+        : s;
+      const inner = body
+        .replace(m[0], "")
+        .trim()
+        .replace(/\s*\r?\n\s*/g, " ");
+      if (inner && /^[\p{L}\d.:–-]+$/u.test(m[1]))
+        return prefix + "$$" + inner + "\\qquad\\text{(" + m[1] + ")}$$";
+      return prefix + (inner ? "$$" + inner + "$$ " : "") + "(" + m[1] + ")";
+    },
+  );
   if (profile === "local") {
     text = text.replace(
       /obsidian:\/\/(?:science|zotlit)-fragment\?[^)\s]+/g,

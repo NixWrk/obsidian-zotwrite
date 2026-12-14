@@ -17,6 +17,25 @@ export async function convert(data: any) {
   };
   const files: any = { "template.docx": new Blob([template]), ...data.images };
   if (live) {
+    // Zotero reads the document preferences in numbered Word properties.
+    const id =
+      /<id>\s*(https?:\/\/www\.zotero\.org\/styles\/[\w.-]+)\s*<\/id>/i.exec(
+        style,
+      )?.[1];
+    if (id) {
+      const session = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
+      const prefs =
+        '<data data-version="3" zotero-version="7.0"><session id="' +
+        session +
+        '"/><style id="' +
+        id +
+        '" locale="ru-RU" hasBibliography="1" bibliographyStyleHasBeenSet="0"/><prefs><pref name="fieldType" value="Field"/><pref name="delayCitationUpdates" value="false"/></prefs></data>';
+      for (let i = 0; i < prefs.length; i += 255)
+        options.metadata["ZOTERO_PREF_" + (1 + i / 255)] = prefs.slice(
+          i,
+          i + 255,
+        );
+    }
     files["live.lua"] = lua;
     files["items.json"] = JSON.stringify(live);
   } else {

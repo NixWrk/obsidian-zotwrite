@@ -91,8 +91,13 @@ for (const profile of ["delivery", "local", "editing"])
     assert.ok(xml.includes("m:oMath"));
     assert.ok(xml.includes("127"));
     if (profile === "editing") {
+      const settings = Buffer.from(zip["docProps/custom.xml"]).toString();
+      assert.match(settings, /ZOTERO_PREF_1/);
+      assert.match(settings, /ZOTERO_PREF_2/);
+      assert.match(settings, /gost-r-7-0-5-2008-numeric-alphabetical/);
       assert.ok(xml.includes("ZOTERO_ITEM CSL_CITATION"));
       assert.ok(xml.includes("ZOTERO_BIBL"));
+      assert.match(xml, /"locator":"127"/);
       assert.ok(xml.includes("zotero.org/users/1/items/BOOK"));
     } else {
       assert.ok(xml.includes("Example book"));

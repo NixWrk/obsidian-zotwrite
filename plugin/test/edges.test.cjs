@@ -18,7 +18,28 @@ test("inline and block TeX and an equation number remain separate", () => {
   assert.equal(api.formula("\\(\\Delta x\\)").md, "$\\Delta x$");
   const eq = api.formula("\\[x^2\\tag{2.1}\\]").md;
   const txt = api.wordInput(eq, new Map(), "delivery").text;
-  assert.ok(txt.includes("$$x^2$$ (2.1)"));
+  assert.equal(txt.trim(), "$$x^2\\qquad\\text{(2.1)}$$");
+  assert.equal(
+    api.wordInput(api.mdQuote(eq), new Map(), "delivery").text,
+    "> " + txt.trim(),
+  );
+});
+test("a detached HTML equation number stays with the quoted equation", () => {
+  const { window } = new JSDOM("<div></div>");
+  const root = window.document.querySelector("div");
+  api.renderHtml(
+    root,
+    '<p><span data-z2m-tex="\\[a > b\\]"></span><span data-z2m-tex="\\[(1)\\]"></span></p>',
+    "math",
+  );
+  const r = window.document.createRange();
+  r.selectNodeContents(root);
+  const quote = api.mdQuote(api.serialize(r));
+  assert.equal(quote, "> $$a > b\\tag{1}$$");
+  assert.equal(
+    api.wordInput(quote, new Map(), "delivery").text,
+    "> $$a > b\\qquad\\text{(1)}$$",
+  );
 });
 test("unknown keys are reported instead of silently dropped", () => {
   assert.throws(() => api.wordInput("[@missing]", new Map(), "delivery"));
@@ -32,6 +53,66 @@ test("a unique translated paragraph needs independent evidence", () => {
   const html = "<p>Original " + anchors + "</p>";
   assert.ok(api.originalBlock(root.firstChild, html).startsWith("Original"));
   assert.equal(api.originalBlock(root.firstChild, html + html), undefined);
+});
+test("translated paragraphs require consistent landmarks, even after leading inserts", () => {
+  const { window } = new JSDOM('<div class="zs-article"></div>');
+  const root = window.document.querySelector("div");
+  const a = '<p><a href="#ref-13">13</a></p>',
+    b = '<p><a href="#ref-14">14</a></p>';
+  api.renderHtml(root, a + "<p>Пример на русском языке</p>" + b, "ru");
+  const p = root.children[1],
+    mid = "<p>English language example</p>";
+  assert.equal(
+    api.originalBlock(p, "<p>Title</p>" + a + mid + b),
+    "English language example",
+  );
+  for (const s of [
+    a + mid,
+    a + mid + mid + b,
+    a + mid + "<p>extra</p>" + b,
+    b + mid + a,
+    a + mid.replace("example", "version 23") + b,
+  ])
+    assert.equal(api.originalBlock(p, s), undefined);
+});
+test("PDF text gaps require two unique, ordered boundaries within adjacent pages", () => {
+  const left =
+      "The authors studied the first significant patterns and found the following ",
+    right =
+      " with a significant benefit in this investigation of the remaining samples.";
+  const text = left + "noise" + right;
+  const ix = {
+    attachment: "pdf",
+    pages: [{ ...api.pageText([{ str: text }]), number: 1 }],
+  };
+  assert.equal(api.findParagraph(left + right, [ix]).page, 1);
+  assert.equal(api.findParagraph(left + right, [ix, ix]), undefined);
+  const spread = {
+    ...ix,
+    pages: [left + " running title ", right].map((str, i) => ({
+      ...api.pageText([{ str }]),
+      number: i + 1,
+      label: String(101 + i),
+    })),
+  };
+  const hit = api.findParagraph(left + right, [spread], "101-102");
+  assert.equal(hit.end, 2);
+  assert.equal(hit.locator, "101–102");
+  assert.equal(hit.firstStop, left.trimEnd().length);
+  assert.equal(hit.endStart, 1);
+  assert.equal(
+    api.findParagraph(left + right, [
+      {
+        ...spread,
+        pages: [
+          spread.pages[0],
+          { ...api.pageText([{ str: "unrelated" }]), number: 2 },
+          { ...spread.pages[1], number: 3 },
+        ],
+      },
+    ]),
+    undefined,
+  );
 });
 test("reconstruct equations only where both text boundaries match", () => {
   const { window } = new JSDOM();

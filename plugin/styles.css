@@ -160,3 +160,188 @@
   font-size: var(--font-ui-smaller);
   margin: 7px 5px 5px 0;
 }
+.zs-strip,
+.zs-sources {
+  container-type: inline-size;
+}
+.zs-strip[hidden] {
+  display: none;
+}
+.zs-strip {
+  background: var(--background-primary);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.zs-actions,
+.zs-heading,
+.zs-tabs,
+.zs-pick {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.zs-actions {
+  padding: 5px 8px;
+  max-width: var(--file-line-width, 760px);
+  margin: auto;
+}
+.zs-actions button.zs-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 7px;
+  background: transparent;
+  box-shadow: none;
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--font-ui-small) var(--font-interface);
+}
+.zs-actions button.zs-action:first-child {
+  color: var(--text-accent);
+}
+.zs-actions button.zs-action:hover,
+.zs-actions button.zs-action:focus-visible {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.zs-actions button.zs-action span {
+  display: flex;
+  align-items: center;
+}
+.zs-action svg {
+  width: 16px;
+  height: 16px;
+}
+.zs-strip .zs-action:nth-child(4) {
+  margin-inline-start: auto;
+}
+@container (max-width: 485px) {
+  .zs-strip .zs-actions button.zs-action:nth-child(2) span.zs-action-label {
+    display: none;
+  }
+}
+@container (max-width: 359px) {
+  .zs-actions button.zs-action:first-child span.zs-action-label {
+    display: none;
+  }
+}
+@container (max-width: 250px) {
+  .zs-actions button.zs-action span.zs-action-label {
+    display: none;
+  }
+  .zs-actions {
+    gap: 0;
+    padding: 4px;
+  }
+}
+.zs-heading {
+  padding: 9px 12px 0;
+  flex-wrap: nowrap;
+  gap: 12px;
+}
+.zs-heading > span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+}
+.zs-heading button,
+.zs-pick button,
+.zs-tabs button,
+.zs-controls button {
+  font-size: var(--font-ui-smaller);
+}
+.zs-toolbar {
+  justify-content: space-between;
+}
+.zs-tabs {
+  border-radius: var(--radius-m);
+  padding: 3px;
+  background: var(--background-secondary);
+  gap: 2px;
+}
+.zs-tabs button {
+  background: transparent;
+  box-shadow: none;
+  height: 26px;
+  padding: 0 10px;
+  color: var(--text-muted);
+}
+.zs-tabs button:hover {
+  background: var(--background-modifier-hover);
+}
+.zs-tabs button[aria-pressed="true"] {
+  background: var(--background-primary);
+  box-shadow: var(--shadow-s);
+  color: var(--text-accent);
+  font-weight: var(--font-semibold);
+}
+.zs-settings .zs-tabs {
+  margin-bottom: 18px;
+}
+.zs-settings .zs-tabs button {
+  flex: 1;
+}
+.zs-settings .setting-item {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.zs-settings .setting-item-control {
+  min-width: 0;
+  max-width: 100%;
+}
+.zs-settings select,
+.zs-settings .dropdown {
+  max-width: min(100%, 310px);
+  text-overflow: ellipsis;
+}
+.zs-pick {
+  float: right;
+  margin: 0 0 6px 12px;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.zs-formats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.zs-formats button {
+  height: 24px;
+  padding: 2px 9px;
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  box-shadow: none;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-accent);
+  font-weight: var(--font-medium);
+}
+.zs-formats button:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.zs-sources .zs-actions {
+  padding-inline: 0;
+  margin: 6px 0;
+}
+.zs-sources h4 {
+  margin: 0.6em 0;
+}
+.zs-bibliography {
+  padding-block: 0.35em;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.zs-bibliography > div {
+  padding: 0 0 0.65em 1.4em;
+  text-indent: -1.4em;
+  line-height: 1.55;
+}
+body:has(.modal-container, .prompt, .menu) .zs-drag {
+  display: none;
+}
