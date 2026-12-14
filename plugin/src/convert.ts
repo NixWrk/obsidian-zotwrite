@@ -1,0 +1,37 @@
+import { createPandocInstance } from "../node_modules/pandoc-wasm/src/core.js";
+export async function convert(data: any) {
+  const { wasm, template, style, text, refs, live, lua } = data;
+  const engine = await createPandocInstance(wasm);
+  const options: any = {
+    from: "markdown",
+    to: "docx",
+    standalone: true,
+    "output-file": "result.docx",
+    "reference-doc": "template.docx",
+    metadata: {
+      lang: "ru-RU",
+      "link-citations": true,
+      "link-bibliography": true,
+    },
+    filters: live ? [{ type: "lua", path: "live.lua" }] : ["citeproc"],
+  };
+  const files: any = { "template.docx": new Blob([template]), ...data.images };
+  if (live) {
+    files["live.lua"] = lua;
+    files["items.json"] = JSON.stringify(live);
+  } else {
+    files["refs.json"] = JSON.stringify(refs);
+    files["style.csl"] = style;
+    options.metadata.bibliography = "refs.json";
+    options.metadata.csl = "style.csl";
+  }
+  const result = await engine.convert(options, text, files);
+  const out = result.files["result.docx"];
+  if (!out?.size) throw Error(result.stderr || "Pandoc не создал DOCX");
+  return {
+    bytes: await out.arrayBuffer(),
+    warnings: result.warnings
+      .filter((w) => w.verbosity !== "INFO")
+      .map((w) => w.pretty || w.type),
+  };
+}

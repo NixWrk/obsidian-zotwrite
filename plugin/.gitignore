@@ -1,0 +1,7 @@
+dist/
+node_modules/
+*.log
+data.json
+*.sqlite*
+*.pdf
+!resources/reference.docx

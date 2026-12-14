@@ -1,0 +1,87 @@
+export type Attachment = {
+  key: string;
+  path: string;
+  kind: "html" | "pdf";
+  lang: string;
+};
+export type Item = {
+  key: string;
+  library: string;
+  folders: string[];
+  files: Attachment[];
+  cite: string;
+  raw: string;
+  aliases: string[];
+  identity: string;
+  csl: Record<string, any>;
+  uri: string;
+  id: number;
+  search: string;
+};
+export type Catalog = {
+  primary?: string;
+  items: Item[];
+  folders: Record<string, string[]>;
+  errors: string[];
+  stamp: string;
+  profile: string;
+};
+export type Mark = {
+  attachment: string;
+  page?: number;
+  selection?: string;
+  ref?: string;
+  digest?: string;
+  html?: string;
+  layout?: string;
+};
+export type Clip = {
+  item: Item;
+  file: Attachment;
+  mark: Mark;
+  body: string;
+  plain: string;
+  locator?: string;
+  range: Range;
+  refs?: Map<string, Mark>;
+  original?: string;
+};
+export type Page = { number: number; label?: string; text: string };
+export type Hit = {
+  page: number;
+  end: number;
+  start: number;
+  stop: number;
+  locator?: string;
+  attachment: string;
+};
+export const clean = (s: string) =>
+  s
+    .normalize("NFC")
+    .replace(/[\u0000\u00ad]/g, "")
+    .replace(/\s+/gu, " ")
+    .trim();
+export const fold = (s: string) =>
+  s
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\d]/gu, "");
+export function link(vault: string, item: string, m: Mark) {
+  const data = new URLSearchParams({ vault, item });
+  for (const [k, v] of Object.entries(m))
+    if (v !== undefined) data.set(k, String(v));
+  return "obsidian://science-fragment?" + data;
+}
+export function esc(s: string) {
+  return s.replace(/[\\\x60*_[\]<>@~$|]/g, "\\$&");
+}
+export const cslTitle = (item: Item) => item.csl.title || item.cite;
+export const cite = (key: string, page?: string) =>
+  "[@" + key + (page ? ", с. " + page : "") + "]";
+export function mdQuote(body: string) {
+  return body
+    .trim()
+    .split("\n")
+    .map((line) => "> " + line)
+    .join("\n");
+}

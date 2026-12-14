@@ -1,0 +1,5 @@
+{
+ "extends":"../../tsconfig.json",
+ "compilerOptions":{"strictNullChecks":false,"noImplicitAny":true,"noEmit":true},
+ "include":["docx/*.ts","system/*.ts"],"exclude":[]
+}

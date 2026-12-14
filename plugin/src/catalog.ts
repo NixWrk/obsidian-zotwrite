@@ -1,0 +1,366 @@
+import fs from "node:fs";
+import path from "node:path";
+import { homedir } from "node:os";
+import { createHash } from "node:crypto";
+import { parse } from "ini";
+
+import type { Item, Catalog } from "./model";
+export const hash = (s: string | Buffer) =>
+  createHash("sha256").update(s).digest("hex");
+type Profile = {
+  name: string;
+  home: string;
+  dir: string;
+  linked: string;
+  primary: boolean;
+};
+export function profiles(
+  folder = path.join(process.env.APPDATA || homedir(), "Zotero", "Zotero"),
+) {
+  const sections = parse(
+    fs
+      .readFileSync(path.join(folder, "profiles.ini"), "utf8")
+      .replace(/^\uFEFF/, ""),
+  );
+  const result: Profile[] = [];
+  for (const [k, p] of Object.entries<any>(sections)) {
+    if (!k.startsWith("Profile") || !p.Path) continue;
+    const home = path.resolve(folder, p.Path),
+      prefs = path.join(home, "prefs.js");
+    const data: Record<string, any> = {};
+    if (fs.existsSync(prefs))
+      for (const m of fs
+        .readFileSync(prefs, "utf8")
+        .matchAll(
+          /^user_pref\("extensions\.zotero\.(dataDir|useDataDir|baseAttachmentPath)",\s*(.+)\);/gm,
+        ))
+        data[m[1]] = JSON.parse(m[2]);
+    let dir = path.resolve(
+      data.useDataDir && data.dataDir
+        ? data.dataDir
+        : path.join(homedir(), "Zotero"),
+    );
+    if (
+      !fs.existsSync(path.join(dir, "zotero.sqlite")) &&
+      fs.existsSync(path.join(home, "zotero.sqlite"))
+    )
+      dir = home;
+    if (!result.some((p) => p.dir === dir))
+      result.push({
+        name: p.Name,
+        dir,
+        home,
+        linked: data.baseAttachmentPath || "",
+        primary: p.Default == "1",
+      });
+  }
+  return result.sort((a, b) => Number(b.primary) - Number(a.primary));
+}
+function fingerprint(db: string) {
+  return ["", "-wal", "-journal"]
+    .map((ext) => {
+      const s = fs.statSync(db + ext, { throwIfNoEntry: false });
+      return s ? [s.size, s.mtimeMs].join(":") : "";
+    })
+    .join("|");
+}
+// Apply only committed, checksum-valid SQLite WAL frames to an in-memory copy.
+export function snapshot(db: Buffer, wal: Buffer) {
+  if (db.toString("ascii", 0, 15) !== "SQLite format 3") throw Error("SQLite");
+  if (wal.length >= 32) {
+    const magic = wal.readUInt32BE(),
+      size = wal.readUInt32BE(8);
+    if (
+      ![0x377f0682, 0x377f0683].includes(magic) ||
+      size < 512 ||
+      size > 65536 ||
+      size !== (db.readUInt16BE(16) === 1 ? 65536 : db.readUInt16BE(16))
+    )
+      throw Error("WAL format");
+    const word =
+      magic === 0x377f0682
+        ? wal.readUInt32LE.bind(wal)
+        : wal.readUInt32BE.bind(wal);
+    let a = 0,
+      b = 0;
+    function sum(pos: number, length: number) {
+      for (let i = pos; i < pos + length; i += 8) {
+        a = (a + word(i) + b) >>> 0;
+        b = (b + word(i + 4) + a) >>> 0;
+      }
+    }
+    sum(0, 24);
+    if (a !== wal.readUInt32BE(24) || b !== wal.readUInt32BE(28))
+      throw Error("WAL header");
+    let end = 0,
+      pages = 0;
+    for (let i = 32; i + 24 + size <= wal.length; i += size + 24) {
+      if (!wal.subarray(16, 24).equals(wal.subarray(i + 8, i + 16))) break;
+      sum(i, 8);
+      sum(i + 24, size);
+      if (a !== wal.readUInt32BE(i + 16) || b !== wal.readUInt32BE(i + 20))
+        break;
+      if (wal.readUInt32BE(i + 4)) {
+        end = i;
+        pages = wal.readUInt32BE(i + 4);
+      }
+    }
+    if (end) {
+      if (pages * size > db.length + wal.length) throw Error("WAL size");
+      const buf = Buffer.alloc(pages * size);
+      db.copy(buf);
+      for (let i = 32; i <= end; i += 24 + size) {
+        const n = wal.readUInt32BE(i);
+        if (n && n <= pages)
+          wal.copy(buf, (n - 1) * size, i + 24, i + 24 + size);
+      }
+      db = buf;
+    }
+  }
+  db[18] = db[19] = 1;
+  return db;
+}
+function readDb(file: string) {
+  const before = fingerprint(file);
+  if (fs.existsSync(file + "-journal")) throw Error("Zotero занят");
+  const db = fs.readFileSync(file),
+    wal = fs.existsSync(file + "-wal")
+      ? fs.readFileSync(file + "-wal")
+      : Buffer.alloc(0);
+  if (before !== fingerprint(file))
+    throw Error("База изменилась во время чтения");
+  return snapshot(db, wal);
+}
+const fields = {
+  publicationTitle: "container-title",
+  bookTitle: "container-title",
+  proceedingsTitle: "container-title",
+  websiteTitle: "container-title",
+  publisher: "publisher",
+  place: "publisher-place",
+  volume: "volume",
+  issue: "issue",
+  edition: "edition",
+  pages: "page",
+  numPages: "number-of-pages",
+  DOI: "DOI",
+  ISBN: "ISBN",
+  ISSN: "ISSN",
+  url: "URL",
+  language: "language",
+  title: "title",
+  university: "publisher",
+  institution: "publisher",
+  series: "collection-title",
+};
+const types = {
+  journalArticle: "article-journal",
+  conferencePaper: "paper-conference",
+  bookSection: "chapter",
+  webpage: "webpage",
+  book: "book",
+  report: "report",
+  thesis: "thesis",
+  preprint: "article",
+  magazineArticle: "article-magazine",
+  newspaperArticle: "article-newspaper",
+  patent: "patent",
+  dataset: "dataset",
+};
+export async function scan(
+  query: (db: Buffer, sql: string[]) => Promise<any[][][]>,
+  previous = "",
+  preferred = "",
+  folder?: string,
+): Promise<Catalog | null> {
+  const ps = profiles(folder);
+  const stamp = hash(
+    JSON.stringify(
+      ps.map((p) => [p, fingerprint(path.join(p.dir, "zotero.sqlite"))]),
+    ),
+  );
+  if (stamp === previous) return null;
+
+  const result: Catalog = {
+    stamp,
+    items: [],
+    folders: Object.create(null),
+    profile: "",
+    errors: [],
+  };
+  if (preferred)
+    ps.sort(
+      (a, b) => Number(b.dir === preferred) - Number(a.dir === preferred),
+    );
+  const used = new Set<string>();
+  for (const p of ps) {
+    try {
+      const rows = await query(readDb(path.join(p.dir, "zotero.sqlite")), [
+        "pragma quick_check",
+        "select key,value from settings where setting='account' and key in ('userID','localUserKey')",
+        "select libraryID,type,groups.name,groupID from libraries left join groups using(libraryID) where type in ('user','group')",
+        "select collectionID,collectionName,parentCollectionID,libraryID from collections where collectionID not in (select collectionID from deletedCollections)",
+        "select itemID,key,libraryID,typeName from items join itemTypes using(itemTypeID) where typeName not in ('note','annotation','attachment') and itemID not in (select itemID from deletedItems) order by itemID",
+        "select itemID,fieldName,value from itemData join fieldsCombined using(fieldID) join itemDataValues using(valueID) where fieldName not in ('abstractNote','extra')",
+        "select itemID,creatorType,firstName,lastName,fieldMode from itemCreators join creators using(creatorID) join creatorTypes using(creatorTypeID) order by itemID,orderIndex",
+        "select itemID,collectionID from collectionItems",
+        "select parentItemID,key,libraryID,linkMode,path from itemAttachments join items using(itemID) where itemID not in (select itemID from deletedItems)",
+      ]);
+      if (rows[0][0]?.[0] !== "ok") throw Error("SQLite integrity");
+      const account = Object.fromEntries(rows[1].map(([k, v]) => [k, v]));
+      const libs = rows[2];
+      const prefix = new Map<number, string>(),
+        labels = new Map<number, string>(),
+        uris = new Map<number, string>();
+      for (const [id, type, name, group] of libs) {
+        const isPrimary =
+          type === "user" &&
+          (preferred ? p.dir === preferred : !result.profile);
+        if (isPrimary) result.primary = p.dir;
+        const suffix = isPrimary
+          ? ""
+          : "g" +
+            (1000000000 + parseInt(hash(p.dir + "|" + id).slice(0, 7), 16));
+        const label = name ? p.name + " / " + name : p.name;
+        prefix.set(id, suffix);
+        labels.set(id, label);
+        result.folders[label] = [];
+        const user =
+          account.userID ||
+          (account.localUserKey ? "local/" + account.localUserKey : "");
+        uris.set(id, group ? "groups/" + group : user ? "users/" + user : "");
+      }
+      const folders = new Map(rows[3].map(([id, ...v]) => [id, v]));
+      const paths = new Map<number, string>();
+      for (const [id, [, , lid]] of folders) {
+        const parts: string[] = [],
+          seen = new Set();
+        let cur = id;
+        while (cur && folders.has(cur) && !seen.has(cur)) {
+          seen.add(cur);
+          const [name, parent] = folders.get(cur)!;
+          parts.unshift(name);
+          cur = parent;
+        }
+        const label = parts.join(" / ");
+        paths.set(id, label);
+        result.folders[labels.get(lid)!]?.push(label);
+      }
+      const items = new Map<number, Item>();
+      for (const [id, k, lid, type] of rows[4]) {
+        if (!prefix.has(lid)) continue;
+        const key = k + prefix.get(lid),
+          identity = hash(p.dir + "|" + lid + "|" + k).slice(0, 24);
+        const uri = uris.get(lid)
+          ? "http://zotero.org/" + uris.get(lid) + "/items/" + k
+          : "";
+        items.set(id, {
+          key,
+          id,
+          uri,
+          identity,
+          library: labels.get(lid)!,
+          folders: [],
+          files: [],
+          csl: { type: types[type] || "article" },
+          aliases: [],
+          cite: "",
+          raw: "",
+          search: "",
+        });
+      }
+      for (const [id, f, v] of rows[5]) {
+        const a = items.get(id);
+        if (!a || !v) continue;
+        if (Object.hasOwn(fields, f)) a.csl[fields[f]] = String(v);
+        if (f === "citationKey") a.raw = String(v);
+        if (f === "date") {
+          const y = String(v).match(/\b[12]\d{3}\b/);
+          if (y) a.csl.issued = { "date-parts": [[Number(y[0])]] };
+        }
+      }
+      for (const [id, role, first, last, mode] of rows[6]) {
+        const a = items.get(id);
+        if (
+          !a ||
+          ![
+            "author",
+            "editor",
+            "translator",
+            "bookAuthor",
+            "inventor",
+          ].includes(role)
+        )
+          continue;
+        const field =
+          role === "inventor"
+            ? "author"
+            : role === "bookAuthor"
+              ? "container-author"
+              : role;
+        (a.csl[field] ??= []).push(
+          mode ? { literal: last } : { family: last, given: first },
+        );
+      }
+      for (const [id, folder] of rows[7])
+        if (paths.has(folder)) items.get(id)?.folders.push(paths.get(folder)!);
+      for (const [id, k, lid, mode, raw] of rows[8]) {
+        const a = items.get(id);
+        if (!a || !raw || !/\.(pdf|x?html?)$/i.test(raw)) continue;
+        let dest = "";
+        if (
+          (mode === 0 || mode === 1) &&
+          raw.startsWith("storage:") &&
+          path.basename(raw.slice(8)) === raw.slice(8) &&
+          /^[A-Z\d]{8}$/.test(k)
+        )
+          dest = path.join(p.dir, "storage", k, raw.slice(8));
+        if (mode === 2)
+          dest = raw.startsWith("attachments:")
+            ? p.linked
+              ? path.resolve(p.linked, raw.slice(12))
+              : ""
+            : raw;
+        if (
+          !path.isAbsolute(dest) ||
+          /^[/\\]{2}/.test(dest) ||
+          !fs.existsSync(dest)
+        )
+          continue;
+        a.files.push({
+          key: k + prefix.get(lid),
+          path: dest,
+          kind: /\.pdf$/i.test(dest) ? "pdf" : "html",
+          lang: dest.match(/\[(RU|EN) HTML\]/i)?.[1]?.toUpperCase() || "",
+        });
+      }
+      for (const a of items.values()) {
+        const raw = /^[\p{L}\d_][\p{L}\d_.:-]*[\p{L}\d]$/u.test(a.raw)
+          ? a.raw
+          : "z" + a.key;
+        let key = used.has(raw) ? raw + "-" + a.key : raw;
+        while (used.has(key)) key += "x";
+        used.add(key);
+        a.csl.id = a.cite = key;
+        a.search = [
+          a.library,
+          ...a.folders,
+          key,
+          a.csl.title,
+          a.csl.DOI,
+          JSON.stringify(a.csl.author),
+          a.csl.issued?.["date-parts"][0][0],
+        ]
+          .join(" ")
+          .toLowerCase();
+        result.items.push(a);
+      }
+      result.profile ||= p.home;
+    } catch (e) {
+      result.errors.push(p.name + " · " + String(e));
+    }
+  }
+  if (!result.profile)
+    throw Error(result.errors.join("\n") || "Нет доступных библиотек Zotero");
+  return result;
+}

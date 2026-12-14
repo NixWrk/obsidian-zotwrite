@@ -1,0 +1,33 @@
+{
+  "name": "obsidian-zotero-science",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node build.cjs && node --test test/*.test.cjs",
+    "check": "tsc -p src/vendor/tsconfig.json && tsc --noEmit"
+  },
+  "dependencies": {
+    "@bjorn3/browser_wasi_shim": "0.4.2",
+    "citeproc": "2.4.63",
+    "fflate": "0.8.2",
+    "ini": "5.0.0",
+    "katex": "0.16.25",
+    "pandoc-wasm": "1.1.0",
+    "pdfjs-dist": "4.10.38",
+    "sql.js": "1.13.0"
+  },
+  "devDependencies": {
+    "@codemirror/state": "6.5.2",
+    "@codemirror/view": "6.38.1",
+    "@types/ini": "4.1.1",
+    "@types/node": "22.15.30",
+    "@types/sql.js": "1.4.9",
+    "esbuild": "0.25.12",
+    "jsdom": "26.1.0",
+    "obsidian": "1.8.7",
+    "prettier": "3.6.2",
+    "typescript": "5.9.3"
+  }
+}
