@@ -1,0 +1,14 @@
+/cache/
+/runtime/
+__pycache__/
+*.pyc
+*.log
+*.sqlite*
+*.tgz
+*.pdf
+*.docx
+!/resources/reference-scientific-base.docx
+.env*
+.obsidian/
+node_modules/
+.vscode/

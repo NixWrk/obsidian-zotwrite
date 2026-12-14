@@ -1,0 +1,18 @@
+[
+  {
+    "name": "Word — передача с гиперссылками",
+    "type": "pandoc",
+    "preset": "Word (.docx)",
+    "extension": ".delivery.docx",
+    "arguments": "-f ${fromFormat} --resource-path=\"${currentDir}\" --resource-path=\"${attachmentFolderPath}\" --resource-path=\"${vaultDir}\" ${ embedDirs ? `--resource-path=\"${embedDirs}\"` : ` ` } -o \"${outputPath}\" -t docx",
+    "customArguments": "-f ${fromFormat}+mark --reference-doc=\"${vaultDir}/_Trial/Resources/reference-scientific-base.docx\" -M table-head-style=\"Table Head\" -M lang=ru-RU --citeproc -M link-citations=true -M link-bibliography=true"
+  },
+  {
+    "name": "Word — локальные файлы",
+    "type": "pandoc",
+    "preset": "Word (.docx)",
+    "extension": ".local.docx",
+    "arguments": "-f ${fromFormat} --resource-path=\"${currentDir}\" --resource-path=\"${attachmentFolderPath}\" --resource-path=\"${vaultDir}\" ${ embedDirs ? `--resource-path=\"${embedDirs}\"` : ` ` } -o \"${outputPath}\" -t docx",
+    "customArguments": "-f ${fromFormat}+mark --reference-doc=\"${vaultDir}/_Trial/Resources/reference-scientific-base.docx\" -M table-head-style=\"Table Head\" -M lang=ru-RU --lua-filter=\"${vaultDir}/_Trial/Resources/word-local.lua\" --citeproc -M link-citations=true -M link-bibliography=true"
+  }
+]
