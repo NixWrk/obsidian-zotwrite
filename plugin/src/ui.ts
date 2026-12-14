@@ -20,83 +20,170 @@ import {
   ViewPlugin,
   WidgetType,
 } from "@codemirror/view";
-import { type Item, type Attachment, cslTitle, versionLabels } from "./model";
+import { type Item, cslTitle, versionLabels } from "./model";
 import type Science from "./main";
 import { parse } from "./citations";
-type Choice = { item: Item; file?: Attachment; files?: Attachment[] };
+import {
+  queryLibrary,
+  allWorks,
+  collectionTree,
+  type Choice,
+  type Branch,
+} from "./library";
 export class Picker extends SuggestModal<Choice> {
-  lib = "";
-  folder = "";
+  filterScope = allWorks();
+  page = 0;
+  lastQuery = "";
+  tree: HTMLElement;
+  trail: HTMLButtonElement;
+  previous: HTMLButtonElement;
+  next: HTMLButtonElement;
+  total: HTMLElement;
+  direct: HTMLInputElement;
   constructor(public plugin: Science) {
     super(plugin.app);
-    this.setPlaceholder("Автор, название, DOI, коллекция, PDF или HTML");
+    this.limit = 40;
+    this.setPlaceholder("Автор, название, DOI или коллекция");
     this.setInstructions([
       { command: "Enter", purpose: "Открыть справа" },
       { command: "Shift + Enter", purpose: "Вставить ссылку" },
     ]);
+    this.modalEl.addClass("zs-picker");
     const filters = this.modalEl.createDiv("zs-filters");
     this.inputEl.parentElement!.after(filters);
-    const libs = filters.createEl("select"),
-      folders = filters.createEl("select");
-    libs.createEl("option", { value: "", text: "Все библиотеки" });
-    const dict = plugin.catalog!.folders;
-    for (const name of Object.keys(dict))
-      libs.createEl("option", { value: name, text: name });
-    const fill = () => {
-      folders.empty();
-      folders.createEl("option", { text: "Все коллекции", value: "" });
-      for (const name of this.lib ? [this.lib] : Object.keys(dict))
-        for (const f of [...dict[name]].sort())
-          folders.createEl("option", {
-            text: (this.lib ? "" : name + " · ") + f,
-            value: JSON.stringify([name, f]),
-          });
+    this.trail = filters.createEl("button", {
+      text: "Коллекции",
+      cls: "zs-trail",
+      attr: { "aria-expanded": "false" },
+    });
+    this.tree = this.modalEl.createDiv("zs-tree");
+    filters.after(this.tree);
+    this.tree.hidden = true;
+    this.trail.onclick = () => this.toggleTree();
+    const direct = filters.createEl("label", { cls: "zs-direct" });
+    this.direct = direct.createEl("input", { type: "checkbox" });
+    direct.createSpan({ text: "С вложенными" });
+    this.direct.checked = true;
+    this.direct.onchange = () => {
+      this.filterScope.direct = !this.direct.checked;
+      this.redraw(0);
     };
-    fill();
-    const update = () => this.inputEl.dispatchEvent(new Event("input"));
-    libs.onchange = () => {
-      this.lib = libs.value;
-      this.folder = "";
-      fill();
-      update();
-    };
-    folders.onchange = () => {
-      this.folder = folders.value;
-      update();
-    };
+    const pager = filters.createDiv("zs-pager");
+    this.previous = pager.createEl("button", {
+      text: "‹",
+      attr: { "aria-label": "Предыдущие работы" },
+    });
+    this.total = pager.createSpan({ attr: { "aria-live": "polite" } });
+    this.next = pager.createEl("button", {
+      text: "›",
+      attr: { "aria-label": "Следующие работы" },
+    });
+    this.previous.onclick = () => this.redraw(this.page - 1);
+    this.next.onclick = () => this.redraw(this.page + 1);
     this.scope.register(["Shift"], "Enter", (evt) => {
       this.selectActiveSuggestion(evt);
       return false;
     });
   }
-  getSuggestions(q: string) {
-    const words = q.toLowerCase().split(/\s+/),
-      [lib, dir] = this.folder ? JSON.parse(this.folder) : [];
-    const out: Choice[] = [];
-    for (const item of this.plugin.catalog?.items || []) {
-      if (
-        (this.lib && item.library !== this.lib) ||
-        (dir &&
-          (item.library !== lib ||
-            !item.folders.some((f) => f === dir || f.startsWith(dir + " / "))))
-      )
-        continue;
-      if (
-        !words.every(
-          (w) => ["html", "pdf"].includes(w) || item.search.includes(w),
-        )
-      )
-        continue;
-      if (!item.files.length && !words.some((w) => ["html", "pdf"].includes(w)))
-        out.push({ item });
-      const files = item.files.filter(
-        (file) => !words.includes(file.kind === "pdf" ? "html" : "pdf"),
-      );
-      if (files.length) out.push({ item, file: files[0], files });
-      if (out.length >= 80) break;
-    }
-    return out;
+  redraw(page: number) {
+    this.page = Math.max(0, page);
+    this.inputEl.dispatchEvent(new Event("input"));
+    this.inputEl.focus();
+    this.modalEl
+      .querySelector(".suggestion-container,.prompt-results")
+      ?.scrollTo(0, 0);
   }
+  toggleTree() {
+    this.tree.hidden = !this.tree.hidden;
+    this.trail.setAttribute("aria-expanded", String(!this.tree.hidden));
+    if (this.tree.hidden) return;
+    const dict = collectionTree(this.plugin.catalog!);
+    this.tree.empty();
+    const row = (
+      root: HTMLElement,
+      library: string,
+      path: string,
+      label: string,
+      count: number,
+    ) => {
+      const b = root.createEl("button", {
+        cls: "zs-branch",
+        attr: {
+          title: label,
+          "aria-pressed": String(
+            library === this.filterScope.library &&
+              path === this.filterScope.path,
+          ),
+        },
+      });
+      b.createSpan({ text: label });
+      b.createEl("small", { text: String(count) });
+      b.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.filterScope = { library, path, direct: !this.direct.checked };
+        this.trail.textContent =
+          [library, path].filter(Boolean).join(" / ") || "Коллекции";
+        this.trail.title = this.trail.textContent;
+        this.toggleTree();
+        this.redraw(0);
+      };
+    };
+    row(this.tree, "", "", "Все библиотеки", this.plugin.catalog!.items.length);
+    const add = (parent: HTMLElement, lib: string, node: Branch) => {
+      if (!node.children.size) {
+        row(parent, lib, node.path, node.name, node.count);
+        return;
+      }
+      const details = parent.createEl("details");
+      details.open =
+        lib === this.filterScope.library &&
+        (!node.path ||
+          node.path === this.filterScope.path ||
+          this.filterScope.path.startsWith(node.path + " / "));
+      const summary = details.createEl("summary");
+      summary.createSpan({ text: node.name });
+      summary.createEl("small", { text: String(node.count) });
+      const group = details.createDiv("zs-children");
+      row(
+        group,
+        lib,
+        node.path,
+        node.path ? "Вся коллекция" : "Вся библиотека",
+        node.count,
+      );
+      for (const child of node.children.values()) add(group, lib, child);
+    };
+    for (const [lib, node] of dict) add(this.tree, lib, node);
+    this.tree
+      .querySelector<HTMLElement>('[aria-pressed="true"]')
+      ?.scrollIntoView({ block: "nearest" });
+  }
+  getSuggestions(q: string) {
+    if (q !== this.lastQuery) {
+      this.page = 0;
+      this.lastQuery = q;
+    }
+    const list = queryLibrary(this.plugin.catalog!, this.filterScope, q);
+    this.page = Math.min(
+      this.page,
+      Math.max(0, Math.ceil(list.length / this.limit) - 1),
+    );
+    const start = this.page * this.limit;
+    this.previous.disabled = start === 0;
+    this.next.disabled = start + this.limit >= list.length;
+    this.direct.parentElement!.hidden = !this.filterScope.path;
+    this.total.textContent = list.length
+      ? start +
+        1 +
+        "–" +
+        Math.min(start + this.limit, list.length) +
+        " из " +
+        list.length
+      : "Нет работ";
+    return list.slice(start, start + this.limit);
+  }
+
   renderSuggestion({ item, files }: Choice, el: HTMLElement) {
     const buttons = el.createDiv("zs-pick");
     const insert = buttons.createEl("button", { text: "Вставить ссылку" });
@@ -121,7 +208,7 @@ export class Picker extends SuggestModal<Choice> {
         .filter(Boolean)
         .join(" · "),
     });
-    if (files) {
+    if (files?.length) {
       const versions = versionLabels(item);
       const row = el.createDiv("zs-formats");
       for (const f of files) {
@@ -220,7 +307,6 @@ export class Sources extends ItemView {
     const { bibliography } = this.plugin.format(text, note.file);
     const keys = [...new Set(list.flatMap((c) => c.keys))];
     el.createEl("h4", { text: "Источники · " + keys.length });
-    this.plugin.actions.toolbar(el);
     el.createDiv({
       cls: "zs-meta",
       text:
@@ -280,7 +366,10 @@ export class Sources extends ItemView {
   }
 }
 class BibliographyWidget extends WidgetType {
-  constructor(readonly entries: [string, string][]) {
+  constructor(
+    readonly entries: [string, string][],
+    readonly plugin: Science,
+  ) {
     super();
   }
   eq(other: BibliographyWidget) {
@@ -292,8 +381,12 @@ class BibliographyWidget extends WidgetType {
     for (const [key, text] of this.entries) {
       const line = root.createDiv({ text });
       line.dataset.cite = key;
+      this.plugin.citationLink(line, [key]);
     }
     return root;
+  }
+  ignoreEvent() {
+    return true;
   }
 }
 // Multiline replacements must be provided directly by the editor state.
@@ -312,7 +405,7 @@ function referencePreview(plugin: Science) {
       s.field(editorInfoField, false)?.file,
     );
     if (!bibliography.size) return Decoration.none;
-    const widget = new BibliographyWidget([...bibliography]);
+    const widget = new BibliographyWidget([...bibliography], plugin);
     return Decoration.set([
       Decoration.replace({ widget, block: true }).range(m.index, end),
     ]);
@@ -330,20 +423,27 @@ class CiteWidget extends WidgetType {
   constructor(
     readonly label: string,
     readonly missing: boolean,
+    readonly keys: string[],
+    readonly plugin: Science,
   ) {
     super();
   }
   eq(w: CiteWidget) {
-    return w.label === this.label && w.missing === this.missing;
+    return (
+      w.label === this.label &&
+      w.missing === this.missing &&
+      w.keys.join(";") === this.keys.join(";")
+    );
   }
   toDOM(view: EditorView) {
     const el = view.dom.ownerDocument.createElement("span");
     el.className = this.missing ? "zs-missing" : "zs-citation";
     el.textContent = this.label;
+    if (!this.missing) this.plugin.citationLink(el, this.keys);
     return el;
   }
   ignoreEvent() {
-    return false;
+    return !this.missing;
   }
 }
 export function live(plugin: Science) {
@@ -360,13 +460,13 @@ export function live(plugin: Science) {
         .filter(
           (c) =>
             !view.state.selection.ranges.some(
-              (s) => s.from <= c.to && s.to >= c.from,
+              (s) => s.from < c.to && s.to > c.from,
             ),
         )
         .map((c) => {
           const value = labels.get(c.raw);
           return Decoration.replace({
-            widget: new CiteWidget(value || c.raw, !value),
+            widget: new CiteWidget(value || c.raw, !value, c.keys, plugin),
           }).range(c.from, c.to);
         }),
     );

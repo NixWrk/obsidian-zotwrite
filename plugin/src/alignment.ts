@@ -1,5 +1,5 @@
 import { clean, fold } from "./model";
-import { findPage, type Index } from "./match";
+import { findPage, pageRange, printed, type Index } from "./match";
 const blocks = "p,li,blockquote";
 type Block = { text: string; keys: string[]; id: string };
 function describe(n: Element): Block {
@@ -66,16 +66,11 @@ export function translationContext(el: Element) {
   const source = nodes.map(describe);
   return { source, index, doc: el.ownerDocument };
 }
-export function align(
+function anchored(
   ctx: NonNullable<ReturnType<typeof translationContext>>,
-  html: string,
+  other: Block[],
 ) {
-  const { source, index, doc } = ctx;
-  const t = doc.createElement("template");
-  t.innerHTML = html;
-  const other = paragraphs(
-    t.content.querySelector("article,main") || t.content,
-  ).map(describe);
+  const { source, index } = ctx;
   const a = positions(source),
     b = positions(other);
   // A figure can occur many times but a reference sequence can still be unique.
@@ -149,13 +144,101 @@ export function align(
   if (other.filter((p) => p.text === match.text).length !== 1) return;
   return match.text;
 }
+// Match the sequence of substantial paragraphs after excluding isolated
+// figures, captions and equations. Use only independently unique landmarks.
+function alignBlocks(source: Block[], index: number, other: Block[]) {
+  const current = source[index];
+  if (!current || current.text.length < 120) return;
+  const body = (x: Block) => x.text.length >= 85;
+  const src = source.filter(body),
+    dst = other.filter(body),
+    pos = src.indexOf(current);
+  const keys = (b: Block) =>
+    new Set([
+      ...b.keys.filter((k) => k.startsWith("ref:") || k.startsWith("tex:")),
+      ...Array.from(
+        b.text.matchAll(/[A-Z][A-Za-z0-9-]{2,}|\d+(?:[.,]\d+)?/g),
+        (m) => m[0].replace(",", "."),
+      ),
+    ]);
+  const a = src.map(keys),
+    b = dst.map(keys);
+  const unique = (list: Set<string>[]) => {
+    const seen = new Map<string, number>();
+    list.forEach((xs, i) =>
+      xs.forEach((k) => seen.set(k, seen.has(k) ? -1 : i)),
+    );
+    return seen;
+  };
+  const left = unique(a),
+    right = unique(b);
+  const links = a.map((xs, i) => {
+    const indices = new Set<number>();
+    for (const k of xs) {
+      const j = right.get(k) ?? -1;
+      if (j >= 0 && left.get(k) === i && !/^\d{1,2}$/.test(k)) indices.add(j);
+    }
+    return indices.size === 1 ? [...indices][0] : indices.size ? -2 : -1;
+  });
+  if (links[pos] === -2) return;
+  let before = -1,
+    after = -1;
+  for (let d = 1; d <= 10; d++) {
+    if (before < 0 && links[pos - d] >= 0) before = pos - d;
+    if (after < 0 && links[pos + d] >= 0) after = pos + d;
+  }
+  const l = before >= 0 ? links[before] + pos - before : -1,
+    r = after >= 0 ? links[after] + pos - after : -1;
+  const j = links[pos] >= 0 ? links[pos] : l === r ? l : -1;
+  if (!dst[j] || !(j === l || j === r)) return;
+  if ((before >= 0 && links[before] >= j) || (after >= 0 && links[after] <= j))
+    return;
+  const text = dst[j].text,
+    ratio = current.text.length / text.length;
+  if (
+    ratio < 0.65 ||
+    ratio > 1.85 ||
+    dst.filter((x) => x.text === text).length !== 1 ||
+    (current.id && dst[j].id && current.id !== dst[j].id)
+  )
+    return;
+  const shared = [...a[pos]].filter((k) => b[j].has(k));
+  if (l !== r && (!shared.length || links[pos] < 0)) return;
+  const numbers = (s: Set<string>) => [...s].filter((k) => /^\d/.test(k));
+  if (
+    numbers(a[pos]).some((k) => !b[j].has(k)) ||
+    numbers(b[j]).some((k) => !a[pos].has(k))
+  )
+    return;
+  if (
+    !shared.length &&
+    (before < 0 ||
+      after < 0 ||
+      after - before > 6 ||
+      ratio < 0.8 ||
+      ratio > 1.55)
+  )
+    return;
+  return text;
+}
+export function align(
+  ctx: NonNullable<ReturnType<typeof translationContext>>,
+  html: string,
+) {
+  const t = ctx.doc.createElement("template");
+  t.innerHTML = html;
+  const other = paragraphs(
+    t.content.querySelector("article,main") || t.content,
+  ).map(describe);
+  return anchored(ctx, other) ?? alignBlocks(ctx.source, ctx.index, other);
+}
 export function originalBlock(el: Element, html: string) {
   const ctx = translationContext(el);
   return ctx && align(ctx, html);
 }
 // Equations, reference marks and page furniture can interrupt a PDF text layer.
 // Both boundaries must be unique and span at most two consecutive sheets.
-export function findParagraph(text: string, indices: Index[], pages = "") {
+function bounded(text: string, indices: Index[], pages = "") {
   const exact = findPage(text, indices, pages);
   if (exact) return exact;
   const s = fold(text);
@@ -190,10 +273,7 @@ export function findParagraph(text: string, indices: Index[], pages = "") {
     )
       suffix++;
     if (prefix + suffix < s.length || prefix + suffix > s.length + 3) return;
-    const locator =
-      first.locator && last.locator && +first.locator + 1 === +last.locator
-        ? first.locator + "–" + last.locator
-        : undefined;
+    const locator = pageRange(first.locator, last.locator);
     return {
       ...first,
       end: last.page,
@@ -218,4 +298,79 @@ export function findParagraph(text: string, indices: Index[], pages = "") {
   )
     return;
   return { ...first, stop: last.stop };
+}
+
+// For disrupted text layers, keep only confirmed runs. A column break
+// may reverse PDF extraction order, so highlight the longer run there.
+export function findParagraph(text: string, indices: Index[], pages = "") {
+  const exact = bounded(text, indices, pages);
+  if (exact) return exact;
+  const s = fold(text);
+  if (s.length < 150) return;
+  const width = 32;
+  const offsets = Array.from({ length: 21 }, (_, i) =>
+    Math.round((i * (s.length - width)) / 20),
+  );
+  type Probe = { i: number; hit: NonNullable<ReturnType<typeof findPage>> };
+  const runs: Probe[][] = [[]];
+  let n = 0;
+  for (const i of offsets) {
+    const hit = findPage(s.slice(i, i + width), indices, pages, false);
+    if (!hit) continue;
+    const last = runs.at(-1)!.at(-1)?.hit;
+    if (
+      hit.page !== hit.end ||
+      (last &&
+        (hit.attachment !== last.attachment ||
+          hit.page < last.page ||
+          hit.page > last.page + 1))
+    )
+      return;
+    if (last && (hit.page !== last.page || hit.start <= last.start))
+      runs.push([]);
+    if (runs.length > 2) return;
+    runs.at(-1)!.push({ i, hit });
+    n++;
+  }
+  if (
+    n < 12 ||
+    runs[0][0].i > s.length * 0.14 ||
+    runs.at(-1)!.at(-1)!.i + width < s.length * 0.86
+  )
+    return;
+  const all = indices.find(
+    (ix) => ix.attachment === runs[0][0].hit.attachment,
+  )!.pages;
+  for (const run of runs) {
+    const a = run[0],
+      z = run.at(-1)!;
+    const page = all[a.hit.page - 1];
+    const length = fold(page.display.slice(a.hit.start, z.hit.stop)).length;
+    const expected = z.i - a.i + width;
+    if (length < expected * 0.85 || length > expected * 1.16) return;
+  }
+  const [one, two] = runs;
+  if (!two || one[0].hit.page === two[0].hit.page) {
+    if (two && (n < 16 || two.at(-1)!.hit.stop > one[0].hit.start)) return;
+    const run = two && two.length > one.length ? two : one;
+    return {
+      ...run[0].hit,
+      stop: run.at(-1)!.hit.stop,
+      locator: printed(all[run[0].hit.page - 1], pages, all),
+    };
+  }
+  if (n < 16 || one.length < 2 || two.length < 2) return;
+  const first = one[0].hit,
+    last = two.at(-1)!.hit;
+  return {
+    ...first,
+    firstStop: one.at(-1)!.hit.stop,
+    endStart: two[0].hit.start,
+    end: last.page,
+    stop: last.stop,
+    locator: pageRange(
+      printed(all[first.page - 1], pages, all),
+      printed(all[last.page - 1], pages, all),
+    ),
+  };
 }

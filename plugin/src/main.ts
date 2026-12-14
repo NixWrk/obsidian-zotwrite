@@ -1,5 +1,7 @@
 import {
   Plugin,
+  Menu,
+  Modal,
   MarkdownView,
   Notice,
   FileSystemAdapter,
@@ -21,6 +23,7 @@ import {
   link,
   mdQuote,
   cite,
+  cslTitle,
   type Catalog,
   type Clip,
   type Item,
@@ -363,6 +366,7 @@ export default class Science extends Plugin {
           for (const [key, value] of bibliography) {
             const line = div.createEl("p", { text: value });
             line.id = "zs-" + key;
+            this.citationLink(line, [key]);
           }
           p.replaceWith(div);
         }
@@ -370,7 +374,9 @@ export default class Science extends Plugin {
       const nodes: Text[] = [];
       while (walker.nextNode())
         if (
-          !walker.currentNode.parentElement?.closest("code,pre,a,.math") &&
+          !walker.currentNode.parentElement?.closest(
+            "code,pre,a,.math,.zs-source-link",
+          ) &&
           walker.currentNode.textContent?.includes("[@")
         )
           nodes.push(walker.currentNode as Text);
@@ -382,13 +388,7 @@ export default class Science extends Plugin {
           hit.splitText(c.to - c.from);
           const a = el.ownerDocument.createElement("a");
           a.textContent = label;
-          a.href = "#zs-" + c.keys[0];
-          a.onclick = (e) => {
-            e.preventDefault();
-            el.closest(".markdown-preview-view")
-              ?.querySelector("#zs-" + CSS.escape(c.keys[0]))
-              ?.scrollIntoView({ block: "center" });
-          };
+          this.citationLink(a, c.keys);
           hit.replaceWith(a);
         }
     });
@@ -531,6 +531,71 @@ export default class Science extends Plugin {
       this.scanning = false;
       if (src) URL.revokeObjectURL(src);
     }
+  }
+  citationLink(el: HTMLElement, keys: string[]) {
+    el.addClass("zs-source-link");
+    el.tabIndex = 0;
+    el.setAttribute("role", "link");
+    el.title =
+      keys.length > 1
+        ? "Выбрать источник"
+        : this.items.get(keys[0])?.csl.title || "Открыть источник";
+    const activate = () => {
+      const items = keys
+        .map((k) => this.items.get(k))
+        .filter((i): i is Item => !!i);
+      if (!items.length) {
+        new Notice("Источник не найден в каталоге");
+        return;
+      }
+      if (items.length === 1) return this.openSource(items[0]);
+      const menu = new Menu();
+      for (const item of items)
+        menu.addItem((entry) =>
+          entry.setTitle(cslTitle(item)).onClick(() => this.openSource(item)),
+        );
+      const rect = el.getBoundingClientRect();
+      menu.showAtPosition({ x: rect.left, y: rect.bottom });
+    };
+    el.onmousedown = (e) => {
+      if (e.button === 0) e.preventDefault();
+    };
+    el.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      activate();
+    };
+    el.onkeydown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        e.stopPropagation();
+        activate();
+      }
+    };
+  }
+  openSource(item: Item) {
+    const file =
+      item.files.find((f) => f.kind === "pdf") ||
+      item.files.find((f) => f.lang === "RU") ||
+      item.files[0];
+    if (file) {
+      void this.open(item, { attachment: file.key }).catch((e) => this.warn(e));
+      return;
+    }
+    const modal = new Modal(this.app);
+    modal.setTitle(cslTitle(item));
+    modal.contentEl.createEl("p", { text: item.library + " · " + item.cite });
+    modal.contentEl.createEl("p", {
+      text: "В этой библиотеке нет локального PDF или HTML. Проверьте загрузку вложений в Zotero.",
+    });
+    const doi = item.csl.DOI;
+    if (typeof doi === "string" && /^10\.\d{4,9}\/\S+$/i.test(doi))
+      modal.contentEl.createEl("a", {
+        text: "Открыть DOI",
+        href: "https://doi.org/" + doi,
+        attr: { target: "_blank", rel: "noreferrer" },
+      });
+    modal.open();
   }
   async open(item: Item, mark: Mark) {
     const w = this.app.workspace;

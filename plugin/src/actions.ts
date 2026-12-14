@@ -59,7 +59,7 @@ export class Actions {
             p.last = note;
           }
         };
-        this.toolbar(root, true);
+        this.toolbar(root);
         const update = () => {
           root.hidden = !file() || !p.settings.toolbar;
         };
@@ -68,11 +68,10 @@ export class Actions {
       }),
     );
   }
-  toolbar(root: HTMLElement, editor = false) {
+  toolbar(root: HTMLElement) {
     const bar = root.createDiv("zs-actions");
     button(bar, "library", "Найти статью", this.search);
-    if (editor)
-      button(bar, "list-ordered", "Источники", () => void this.sources());
+    button(bar, "list-ordered", "Источники", () => void this.sources());
     button(bar, "file-output", "Word", (e) => this.word(e));
     button(bar, "list-checks", "Проверить источники", () => this.check(), true);
     button(
@@ -85,10 +84,33 @@ export class Actions {
     button(
       bar,
       "refresh-cw",
-      "Обновить каталог и оформление",
-      () => void this.reload(),
+      "Обновление и синхронизация",
+      (e) => this.syncMenu(e),
       true,
     );
+  }
+  syncMenu(event: MouseEvent) {
+    const menu = new Menu();
+    menu.addItem((i) =>
+      i
+        .setTitle("Перечитать локальные библиотеки и стили")
+        .setIcon("refresh-cw")
+        .onClick(() => this.reload()),
+    );
+    menu.addItem((i) =>
+      i
+        .setTitle("Открыть Zotero для синхронизации")
+        .setIcon("cloud")
+        .onClick(() => {
+          window.open("zotero://select");
+          new Notice(
+            "В Zotero проверьте профиль и нажмите кнопку синхронизации. Плагин проверяет локальные изменения каждую минуту.",
+            9000,
+          );
+        }),
+    );
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    menu.showAtPosition({ x: rect.left, y: rect.bottom });
   }
   async reload() {
     const p = this.p;
@@ -196,8 +218,11 @@ export function globalOptions(root: HTMLElement, p: Science) {
     });
   }
   new Setting(root)
-    .setName("Каталог Zotero")
-    .setDesc(p.statusEl.getText() + " · проверка каждую минуту")
+    .setName("Локальный каталог Zotero")
+    .setDesc(
+      p.statusEl.getText() +
+        " · проверка каждую минуту. Облачная синхронизация выполняется в самом Zotero для открытого профиля.",
+    )
     .addButton((b) =>
       b.setButtonText("Обновить").onClick(() => p.actions.reload()),
     );

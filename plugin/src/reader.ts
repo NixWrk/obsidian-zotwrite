@@ -162,7 +162,6 @@ export class Reader extends ItemView {
         cleanups.push(() => void pdf.destroy());
         let num = Math.min(pdf.numPages, Math.max(1, Number(state.page) || 1)),
           version = 0;
-        const labels = await pdf.getPageLabels();
         const turn = (n: number) => {
           num = Math.max(1, Math.min(pdf.numPages, Math.round(n) || 1));
           void draw().catch((e) => this.plugin.warn(e));
@@ -196,11 +195,9 @@ export class Reader extends ItemView {
             ratio = Math.min(2, window.devicePixelRatio || 1);
           if (current !== version || token !== this.seq) return;
           pageNo.value = String(n);
-          count.setText(
-            "/ " +
-              pdf.numPages +
-              (labels?.[n - 1] ? " · " + labels[n - 1] : ""),
-          );
+          count.setText("/ " + pdf.numPages);
+          count.title =
+            "Номер листа в PDF. Страница публикации проверяется при цитировании.";
           article.empty();
           scroller.scrollTop = 0;
           mark = { attachment: file.key, page: n };

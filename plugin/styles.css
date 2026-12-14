@@ -325,9 +325,93 @@
   background: var(--background-modifier-hover);
   color: var(--text-normal);
 }
-.zs-sources .zs-actions {
-  padding-inline: 0;
-  margin: 6px 0;
+.zs-source-link {
+  cursor: pointer;
+}
+.zs-source-link:hover,
+.zs-source-link:focus-visible {
+  color: var(--text-accent);
+  text-decoration: underline;
+}
+.zs-filters .zs-trail {
+  max-width: 100%;
+  flex: 1;
+  min-width: 110px;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+}
+.zs-trail::before {
+  content: "▸ ";
+  color: var(--text-accent);
+}
+.zs-trail[aria-expanded="true"]::before {
+  content: "▾ ";
+}
+.zs-pager,
+.zs-direct:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.zs-pager button {
+  padding: 0 10px;
+}
+.zs-tree {
+  padding: 6px 12px;
+  max-height: min(32vh, 300px);
+  overflow: auto;
+  border-bottom: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  flex-shrink: 0;
+}
+.zs-tree summary,
+.zs-tree button.zs-branch {
+  display: block;
+  width: 100%;
+  height: auto;
+  white-space: normal;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: none;
+  background: transparent;
+  padding: 5px 8px;
+  border-radius: var(--radius-s);
+  font-size: var(--font-ui-small);
+  color: var(--text-normal);
+}
+.zs-tree summary::before {
+  content: "▸ ";
+  color: var(--text-muted);
+}
+.zs-tree details[open] > summary::before {
+  content: "▾ ";
+}
+.zs-tree .zs-children {
+  border-left: 1px solid var(--background-modifier-border);
+  margin-inline-start: 13px;
+  padding-left: 6px;
+}
+.zs-tree small {
+  float: right;
+  color: var(--text-muted);
+  padding-inline-start: 6px;
+}
+.zs-tree summary:hover,
+.zs-tree button.zs-branch:hover,
+.zs-tree button.zs-branch[aria-pressed="true"] {
+  background: var(--background-modifier-hover);
+  color: var(--text-accent);
+}
+.zs-tree button.zs-branch[aria-pressed="true"] {
+  font-weight: var(--font-semibold);
+}
+.zs-picker .zs-filters {
+  flex-shrink: 0;
 }
 .zs-sources h4 {
   margin: 0.6em 0;

@@ -21,7 +21,7 @@ export function parse(text: string) {
       .slice(1, -1)
       .split(/\s*;\s*/)
       .map((s) =>
-        /^@([\p{L}\d_:.+-]+)(?:,\s*(?:(?:с|c|pp?|стр)\.?\s*)?([\dIVXLCDMivxlcdm–—-]+))?$/u.exec(
+        /^@([\p{L}\d_:.+-]+)(?:,\s*(?:(?:с|c|pp?|стр)\.?\s*)?([eE]\d+|[\dIVXLCDMivxlcdm–—-]+))?$/u.exec(
           s,
         ),
       );
