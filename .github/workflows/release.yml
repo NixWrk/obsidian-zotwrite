@@ -11,9 +11,9 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: write
-    defaults:
-      run:
-        working-directory: plugin
+      attestations: write
+      id-token: write
+      artifact-metadata: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,7 +22,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(node -p "require('../manifest.json').version")
+          version=$(node -p "require('./manifest.json').version")
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             test "$GITHUB_REF_NAME" = "$version"
@@ -42,20 +42,27 @@ jobs:
           node-version: '22.18.0'
       - name: Check release tag
         if: env.RELEASE_EXISTS != 'yes'
-        run: test "$(node -p "require('../manifest.json').version")" = "$VERSION"
+        run: test "$(node -p "require('./manifest.json').version")" = "$VERSION"
       - run: npm ci --ignore-scripts --legacy-peer-deps
         if: env.RELEASE_EXISTS != 'yes'
       - run: npm run check
         if: env.RELEASE_EXISTS != 'yes'
       - run: npm test
         if: env.RELEASE_EXISTS != 'yes'
+      - name: Attest the three Obsidian release files
+        if: env.RELEASE_EXISTS != 'yes'
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            plugin/dist/zotwrite/main.js
+            plugin/dist/zotwrite/styles.css
+            plugin/dist/zotwrite/manifest.json
       - name: Publish tested plugin
         if: env.RELEASE_EXISTS != 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cd dist
-          sha256sum zotwrite.zip zotwrite/{main.js,manifest.json,styles.css} > SHA256SUMS
+          cd plugin/dist
           gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "ZotWrite $VERSION" --notes-file ../RELEASE.md \
-            zotwrite/{main.js,manifest.json,styles.css} zotwrite.zip ThirdParty.txt SHA256SUMS
+            zotwrite/{main.js,manifest.json,styles.css}

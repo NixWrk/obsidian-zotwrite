@@ -1,21 +1,19 @@
-# ZotWrite 0.5.0
+## ZotWrite 0.6.0
 
-## English
+**English**
 
-Zotero Science is now **ZotWrite**. The plugin and repository have a new name. The root `manifest.json` is also the manifest shipped with the release. The three individual files and the ZIP are built and tested together.
+- Smaller offline Word exporter with live Zotero fields, internal links, equations and tables. The standard build stays under 5 MB. Advanced Pandoc features remain available in an optional local build. The compact exporter imports template styles and page layout only.
+- New Zotero Automation v1 maps connect translated passages with their original HTML and verified PDF pages. Two-column highlights stay separate. Partial quotes across pages do not receive a guessed page number.
+- No shell commands or vault-wide file listing. Open Zotero via its registered link. Automatic opening is off by default. Local library and attachment access remains read-only. To copy the bibliography, select it and press Ctrl+C.
 
-- **BRAT** — add `NixWrk/obsidian-zotwrite` and choose the latest release.
-- **Manual** — extract **zotwrite.zip** into your vault’s `.obsidian/plugins/` directory. Enable ZotWrite in Community plugins.
-- **Upgrading** — disable Zotero Science first. The plugin ID changed. To preserve settings and key history, follow the [migration guide](https://github.com/NixWrk/obsidian-zotwrite/blob/0.5.0/plugin/README.md#upgrading-from-zotero-science). Existing passage links remain supported.
+**Русский**
 
-Windows · Obsidian Desktop 1.15.1+ · Local Zotero library · English and Russian UI
+- Компактный экспорт DOCX работает без интернета. Поддерживаются поля Zotero, внутренние ссылки, формулы и таблицы. Файл плагина меньше 5 МБ. Из шаблона заимствуются стили и параметры страницы. Для сложной разметки Pandoc сохранена дополнительная локальная сборка.
+- Карты Zotero Automation v1 связывают перевод с оригинальным HTML и проверенными листами PDF. Колонки подсвечиваются отдельно. Для части абзаца на границе листов номер страницы не подставляется автоматически.
+- Убраны команды оболочки и обход всего хранилища. Zotero открывается по системной ссылке. Автоматическое открытие по умолчанию выключено. Библиотека и вложения доступны только для чтения. Для копирования библиографии выделите список и нажмите Ctrl+C.
 
-## Русский
+**BRAT** · `NixWrk/obsidian-zotwrite`
 
-Zotero Science теперь называется **ZotWrite**. Манифест перенесён в корень репозитория. Сборка проверяет совпадение `manifest.json` в корне, релизе и архиве.
+**Manual installation / Ручная установка** · `.obsidian/plugins/zotwrite/` → `main.js`, `manifest.json`, `styles.css`
 
-- **BRAT** — добавьте `NixWrk/obsidian-zotwrite` и выберите последний релиз.
-- **Вручную** — распакуйте **zotwrite.zip** в `.obsidian/plugins/` хранилища и включите ZotWrite в сторонних плагинах.
-- **Обновление** — сначала отключите Zotero Science. Идентификатор плагина изменился. Для переноса настроек и истории ключей см. [инструкцию](https://github.com/NixWrk/obsidian-zotwrite/blob/0.5.0/plugin/README.ru.md#переход-с-zotero-science). Переходы к фрагментам в прежних заметках сохраняются.
-
-Windows · Obsidian Desktop 1.15.1+ · Локальная библиотека Zotero · Русский и английский интерфейс
+[English guide](https://github.com/NixWrk/obsidian-zotwrite/blob/0.6.0/plugin/README.md) · [Инструкция на русском](https://github.com/NixWrk/obsidian-zotwrite/blob/0.6.0/plugin/README.ru.md)

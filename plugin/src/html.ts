@@ -1,3 +1,4 @@
+import { readMap } from "./source-map";
 import katex from "katex";
 import { gunzipSync } from "node:zlib";
 import { esc, clean, link, fold, type Mark } from "./model";
@@ -28,6 +29,11 @@ export function renderHtml(root: HTMLElement, source: string, fileKey: string) {
   const doc = root.ownerDocument,
     t = doc.createElement("template");
   t.innerHTML = source;
+  const sourceMap = readMap(doc, source, t.content);
+  function bindBlock(src: HTMLElement, el: HTMLElement) {
+    const id = src.getAttribute("data-z2m-block-id");
+    if (id && sourceMap?.blocks.has(id)) el.dataset.z2mBlockId = id;
+  }
   const targets = new Map<string, HTMLElement>(),
     refs = new Map<string, Mark>(),
     ambiguous = new Set<string>();
@@ -65,6 +71,7 @@ export function renderHtml(root: HTMLElement, source: string, fileKey: string) {
       const math = doc.createElement("span");
       math.className = f.block ? "zs-math zs-block" : "zs-math";
       math.dataset.md = f.md;
+      bindBlock(src, math);
       try {
         katex.render(f.tex, math, {
           displayMode: f.block,
@@ -90,6 +97,7 @@ export function renderHtml(root: HTMLElement, source: string, fileKey: string) {
       ) {
         const img = doc.createElement("img");
         img.loading = "lazy";
+        bindBlock(src, img);
         img.alt = src.getAttribute("alt") || "";
         // Keep SVG in a non-interactive image context, never insert its markup.
         if (data.startsWith("data:image/svg+xml;base64,H4sI")) {
@@ -110,6 +118,7 @@ export function renderHtml(root: HTMLElement, source: string, fileKey: string) {
       return;
     }
     let el = doc.createElement(allowed.has(tag) ? tag : "span");
+    bindBlock(src, el);
     if (tag === "p" && src.id) el.dataset.sourceId = src.id;
     if (tag === "table") {
       const wrapper = doc.createElement("div");
@@ -145,7 +154,7 @@ export function renderHtml(root: HTMLElement, source: string, fileKey: string) {
   }
   for (const [n, v] of refs)
     if (ambiguous.has(n) || !targets.has(v.ref!)) refs.delete(n);
-  return { refs, targets };
+  return { refs, targets, sourceMap };
 }
 export function linkNumbers(
   text: string,

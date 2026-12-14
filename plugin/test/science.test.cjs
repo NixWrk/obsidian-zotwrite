@@ -98,7 +98,7 @@ for (const profile of ["delivery", "local", "editing"])
       style,
       template: fs.readFileSync("resources/reference.docx"),
       lua: fs.readFileSync("resources/live.lua", "utf8"),
-      wasm: fs.readFileSync("node_modules/pandoc-wasm/src/pandoc.wasm"),
+      wasm: fs.readFileSync("../node_modules/pandoc-wasm/src/pandoc.wasm"),
     });
     const zip = unzipSync(new Uint8Array(data.bytes));
     const xml = Buffer.from(zip["word/document.xml"]).toString(),

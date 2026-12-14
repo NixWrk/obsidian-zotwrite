@@ -42,10 +42,6 @@ export class Styles {
     const out = new Map([[baseStyle, baseLabel()]]);
     for (const [key, entry] of this.local)
       out.set(key, "Zotero · " + entry.name);
-    for (const f of this.app.vault
-      .getFiles()
-      .filter((f) => f.extension === "csl"))
-      out.set(f.path, f.path);
     return out;
   }
   load(key: string) {

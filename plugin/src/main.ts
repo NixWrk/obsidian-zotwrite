@@ -11,10 +11,11 @@ import {
   TFile,
   normalizePath,
 } from "obsidian";
-import { existsSync, promises as fs } from "node:fs";
-import { join, resolve } from "node:path";
+import { promises as fs } from "node:fs";
+import { compactDocx } from "./compact";
+declare const ZOTWRITE_PANDOC: boolean;
 import { scan } from "./catalog";
-import { execFile, spawn } from "node:child_process";
+
 import {
   bind,
   parse,
@@ -41,16 +42,16 @@ import { Reader, READER } from "./reader";
 import { Sources, PANEL, Picker, Options, live, Suggest } from "./ui";
 import { Styles, baseStyle } from "./styles";
 import { Actions, Preferences } from "./actions";
-import { IndexCache } from "./pdf";
+import { readMap, resolveMap } from "./source-map";
+import { IndexCache, inspectPdf } from "./pdf";
 import { wordInput, type Profile } from "./word";
 import { joinDocx } from "./join";
 import { readZip } from "./vendor/system/zip";
 
 export default class ZotWrite extends Plugin {
-  dir = "";
   settings = {
     toolbar: true,
-    start: true,
+    openOnStart: false,
     csl: "",
     template: "",
     before: "",
@@ -62,11 +63,20 @@ export default class ZotWrite extends Plugin {
   items = new Map<string, Item>();
   cache = new IndexCache();
   statusEl!: HTMLElement;
-  clipboard?: { clip: Clip; time: number; token: string };
+  private copied?: { clip: Clip; token: string };
+  private expiry = 0;
+  rememberCopy(clip: Clip, token: string) {
+    window.clearTimeout(this.expiry);
+    this.copied = { clip, token };
+    this.expiry = window.setTimeout(() => {
+      this.copied = undefined;
+    }, 180000);
+  }
   last?: MarkdownView;
   worker?: Worker;
   scanning = false;
   exporting?: Worker;
+  exportBusy = false;
   closed = false;
   style = "";
   styles!: Styles;
@@ -96,7 +106,7 @@ export default class ZotWrite extends Plugin {
     const read = async (name: string) => {
       const file =
         name && this.app.vault.getAbstractFileByPath(normalizePath(name));
-      if (file instanceof TFile)
+      if (file instanceof TFile && file.extension.toLowerCase() === "docx")
         return Buffer.from(await this.app.vault.readBinary(file));
       if (name) new Notice(t("missingFile") + name + t("defaultUsed"));
       return asset("reference.docx");
@@ -161,7 +171,6 @@ export default class ZotWrite extends Plugin {
     const { workspace: w, vault } = this.app;
     if (!(vault.adapter instanceof FileSystemAdapter))
       throw Error(t("localVault"));
-    this.dir = join(vault.adapter.getBasePath(), this.manifest.dir!);
     Object.assign(this.settings, (await this.loadData()) || {});
     this.styles = new Styles(this.app);
     await this.styles.discover();
@@ -293,14 +302,8 @@ export default class ZotWrite extends Plugin {
     );
     this.registerEvent(
       w.on("editor-paste", (evt, editor, info) => {
-        const c = this.clipboard;
-        if (
-          !c ||
-          Date.now() - c.time > 180000 ||
-          !evt.clipboardData ||
-          evt.defaultPrevented
-        )
-          return;
+        const c = this.copied;
+        if (!c || !evt.clipboardData || evt.defaultPrevented) return;
         if (evt.clipboardData.getData("application/x-zotwrite") !== c.token)
           return;
         const dest = w
@@ -416,52 +419,11 @@ export default class ZotWrite extends Plugin {
       if (view.getMode() === "preview") view.previewMode?.rerender(true);
     }
   }
-  startZotero(profile: string) {
-    if (process.platform !== "win32" || !this.settings.start) return;
-    const exe = [
-      process.env.ZOTERO_EXE,
-      join(process.env.ProgramFiles || "C:/Program Files", "Zotero/Zotero.exe"),
-      "C:/PC/Zotero/Zotero.exe",
-      join(process.env.LOCALAPPDATA || "", "Programs/Zotero/zotero.exe"),
-    ].find((p) => p && /^[a-z]:[\\/]/i.test(p) && existsSync(p));
-    if (!exe) return;
-    execFile(
-      join(process.env.SystemRoot || "C:/Windows", "System32/tasklist.exe"),
-      ["/FI", "IMAGENAME eq zotero.exe", "/NH"],
-      { windowsHide: true },
-      (error, list) => {
-        if (error || this.closed || /zotero\.exe/i.test(list)) return;
-        const child = spawn(
-          join(
-            process.env.SystemRoot || "C:/Windows",
-            "System32/WindowsPowerShell/v1.0/powershell.exe",
-          ),
-          [
-            "-NoProfile",
-            "-NonInteractive",
-            "-Command",
-            "Start-Process -FilePath $env:ZS_EXE -ArgumentList @('-profile',('\"'+$env:ZS_PROFILE+'\"')) -WindowStyle Minimized",
-          ],
-          {
-            windowsHide: true,
-            env: { ...process.env, ZS_EXE: exe, ZS_PROFILE: profile },
-            stdio: "ignore",
-          },
-        );
-        child.on("error", (e) => this.warn(e));
-      },
-    );
-  }
   async refresh(force = false) {
     if (this.scanning || this.closed) return;
     this.scanning = true;
     let src = "";
     try {
-      const legacy =
-        resolve(this.dir, "../../..") + "-setup/zotlit-catalog/catalog.json";
-      const old = existsSync(legacy)
-        ? JSON.parse(await fs.readFile(legacy, "utf8"))
-        : null;
       const data = await scan(
         async (db, sql) => {
           if (this.closed) throw Error(t("stopped"));
@@ -485,7 +447,7 @@ export default class ZotWrite extends Plugin {
           });
         },
         force || this.catalog?.errors.length ? "" : this.catalog?.stamp,
-        old?.primary || this.settings.primary,
+        this.settings.primary,
       );
       if (!data || this.closed) return;
       if (data.errors.length && this.catalog) {
@@ -493,15 +455,6 @@ export default class ZotWrite extends Plugin {
         return;
       }
       const first = !this.catalog;
-      if (old?.keys)
-        for (const a of data.items)
-          if (old.keys[a.key])
-            this.settings.history[a.identity] = [
-              ...new Set([
-                old.keys[a.key],
-                ...(this.settings.history[a.identity] || []),
-              ]),
-            ];
       this.settings.history = preserveKeys(data.items, this.settings.history);
       this.items = bind(data.items);
       this.catalog = data;
@@ -517,7 +470,7 @@ export default class ZotWrite extends Plugin {
       await this.persist();
       this.update();
       if (first) {
-        this.startZotero(data.profile);
+        if (this.settings.openOnStart) window.open("zotero://select");
         for (const l of this.app.workspace.getLeavesOfType(READER))
           if (l.view instanceof Reader && l.view.state.item)
             void l.view.show(l.view.state);
@@ -687,6 +640,54 @@ export default class ZotWrite extends Plugin {
           if (candidates.size === 1) q = [...candidates][0];
         }
         value = make(q, printed(page, item.csl.page || "", ix.pages));
+      } else if (clip.mapped) {
+        const selected = clip.mapped;
+        const mapped = await resolveMap(
+          selected,
+          clip.file,
+          item.files,
+          async (f) =>
+            readMap(
+              view.containerEl.ownerDocument,
+              await fs.readFile(f.path, "utf8"),
+            ),
+          inspectPdf,
+        );
+        const partner = mapped.partner;
+        if (!partner) return;
+        const shared = {
+          documentId: selected.map.id,
+          blocks: selected.ids.join(","),
+        };
+        const lang =
+          mapped.language && /^[a-z]{2,3}$/.test(mapped.language)
+            ? " " + mapped.language.toUpperCase()
+            : "";
+        let extra =
+          " · [HTML" +
+          lang +
+          "](" +
+          url({ attachment: partner.key, html: "1", ...shared }) +
+          ")";
+        if ("pdf" in mapped && mapped.pdf && mapped.hit) {
+          for (const page of mapped.hit.pages) {
+            extra +=
+              " · [PDF · " +
+              t("page") +
+              page.page +
+              "](" +
+              url({
+                attachment: mapped.pdf.key,
+                page: page.page,
+                mapFile: clip.file.key,
+                partner: partner.key,
+                pdfHash: selected.map.hash,
+                ...shared,
+              }) +
+              ")";
+          }
+          value = make(body, mapped.hit.locator, extra);
+        } else value = make(body, undefined, extra);
       } else {
         const node = clip.range.commonAncestorContainer;
         const parent =
@@ -768,7 +769,15 @@ export default class ZotWrite extends Plugin {
     void enrich().catch((e) => this.warn(e));
   }
   async exportWord(profile: Profile) {
-    if (this.exporting) throw Error(t("exportBusy"));
+    if (this.exportBusy) throw Error(t("exportBusy"));
+    this.exportBusy = true;
+    try {
+      await this.writeWord(profile);
+    } finally {
+      this.exportBusy = false;
+    }
+  }
+  private async writeWord(profile: Profile) {
     const view = this.note();
     if (!view?.file) throw Error(t("openNote"));
     const file = view.file,
@@ -836,28 +845,41 @@ export default class ZotWrite extends Plugin {
     const notice = new Notice(t("preparing"), 0);
     let src = "";
     try {
-      src = URL.createObjectURL(
-        new Blob([asset("word.js").toString("utf8")], {
-          type: "text/javascript",
-        }),
-      );
-      const worker = (this.exporting = new Worker(src));
-      const wasm = asset("pandoc.wasm");
-      const lua = asset("live.lua").toString("utf8");
-      const doc: any = await new Promise((ok, fail) => {
-        worker.onmessage = (e) =>
-          e.data.error ? fail(Error(e.data.error)) : ok(e.data);
-        worker.onerror = (e) => fail(Error(e.message));
-        worker.postMessage({
-          language,
+      let doc: { bytes: ArrayBuffer; warnings: string[] };
+      if (ZOTWRITE_PANDOC) {
+        src = URL.createObjectURL(
+          new Blob([asset("word.js").toString("utf8")], {
+            type: "text/javascript",
+          }),
+        );
+        const worker = (this.exporting = new Worker(src));
+        const wasm = asset("pandoc.wasm");
+        const lua = asset("live.lua").toString("utf8");
+        doc = await new Promise((ok, fail) => {
+          worker.onmessage = (e) =>
+            e.data.error ? fail(Error(e.data.error)) : ok(e.data);
+          worker.onerror = (e) => fail(Error(e.message));
+          worker.postMessage({
+            language,
+            ...input,
+            wasm,
+            style,
+            template,
+            lua,
+            images,
+          });
+        });
+      } else {
+        doc = await compactDocx({
           ...input,
-          wasm,
           style,
+          locale: this.locale,
           template,
-          lua,
+          base: asset("reference.docx"),
           images,
         });
-      });
+      }
+      if (this.closed) return;
       let bytes = new Uint8Array(doc.bytes);
       if (before.length || after.length)
         bytes = new Uint8Array(
@@ -911,6 +933,8 @@ export default class ZotWrite extends Plugin {
   }
   onunload() {
     this.closed = true;
+    window.clearTimeout(this.expiry);
+    this.copied = undefined;
     this.cache.closed = true;
     this.cache.cache.clear();
     this.exporting?.terminate();

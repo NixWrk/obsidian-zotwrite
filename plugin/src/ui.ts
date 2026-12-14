@@ -319,8 +319,15 @@ export class Sources extends ItemView {
         list.length,
     });
     const copy = el.createEl("button", { text: t("copy") });
-    copy.onclick = () =>
-      void navigator.clipboard.writeText([...bibliography.values()].join("\n"));
+    copy.onclick = () => {
+      const area =
+        el.querySelector("textarea") ||
+        el.createEl("textarea", { attr: { "aria-label": t("copy") } });
+      area.readOnly = true;
+      area.value = [...bibliography.values()].join("\n");
+      area.focus();
+      area.select();
+    };
     for (const key of keys) {
       const item = this.plugin.items.get(key),
         row = el.createDiv("zs-entry");

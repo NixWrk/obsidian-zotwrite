@@ -1,16 +1,31 @@
+import { createHash } from "node:crypto";
 import { t } from "./i18n";
 import { loadPdfJs } from "obsidian";
 import { promises as fs } from "node:fs";
 import { pageText, type Index } from "./match";
 import type { Attachment } from "./model";
-export async function openPdf(f: Attachment) {
+export async function openPdf(f: Attachment, expectedHash?: string) {
+  const data = new Uint8Array(await fs.readFile(f.path));
+  if (
+    expectedHash &&
+    createHash("sha256").update(data).digest("hex") !== expectedHash
+  )
+    throw Error(t("mapMismatch"));
   const js = await loadPdfJs();
   const task = js.getDocument({
-    data: new Uint8Array(await fs.readFile(f.path)),
+    data,
     isEvalSupported: false,
     enableXfa: false,
   });
   return { js, pdf: await task.promise };
+}
+export async function inspectPdf(file: Attachment, hash: string) {
+  const { pdf } = await openPdf(file, hash);
+  try {
+    return pdf.numPages;
+  } finally {
+    await pdf.destroy();
+  }
 }
 export class IndexCache {
   cache = new Map<string, Promise<Index>>();

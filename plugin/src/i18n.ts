@@ -1,5 +1,9 @@
 // UI language follows Obsidian. CSL and document settings are independent.
 const messages = {
+  mapMismatch: [
+    "The PDF has changed. Its saved page and highlights cannot be verified.",
+    "PDF изменился. Нельзя подтвердить сохранённый лист и выделение.",
+  ],
   prevPage: ["Previous page", "Предыдущий лист"],
   nextSheet: ["Next page", "Следующий лист"],
   zoomIn: ["Zoom in", "Увеличить"],
@@ -39,10 +43,10 @@ const messages = {
     "Show search, sources, Word and settings above the note.",
     "Поиск, источники, Word и настройки над текстом.",
   ],
-  autoStart: ["Start Zotero minimized", "Запускать Zotero свёрнутым"],
+  autoStart: ["Open Zotero at startup", "Открывать Zotero при запуске"],
   autoStartHint: [
-    "An open Zotero window stays as it is.",
-    "Уже открытое окно остаётся без изменений.",
+    "Use the registered Zotero link. Its window may come to the front.",
+    "Использовать системную ссылку Zotero. Окно может выйти на передний план.",
   ],
   style: ["Citation style", "Стиль цитирования"],
   template: ["Word template", "Шаблон Word"],
@@ -224,7 +228,17 @@ const messages = {
   sourceCount: ["Sources · ", "Источники · "],
   words: ["Word count · ", "Слов в тексте: "],
   citations: [" · Citations · ", " · Ссылок: "],
-  copy: ["Copy bibliography", "Скопировать список"],
+  copy: [
+    "Select bibliography for copying (Ctrl+C)",
+    "Выделить список для копирования (Ctrl+C)",
+  ],
+  chooseFile: ["Choose a vault file…", "Выбрать файл в хранилище…"],
+  equationFallback: [
+    "Could not convert a formula. Its TeX source was preserved.",
+    "Формула сохранена в виде исходного TeX. Проверьте документ.",
+  ],
+  missingPicture: ["Image unavailable · ", "Изображение недоступно · "],
+  badTemplate: ["Invalid Word template", "Некорректный шаблон Word"],
   missing: ["Not found · ", "Не найдено · "],
   fragmentWarning: [
     "A passage is missing its publication page",

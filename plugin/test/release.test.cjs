@@ -44,7 +44,7 @@ test("the repository root exposes a valid ZotWrite manifest for installers", () 
   assert.equal(manifest.isDesktopOnly, true);
   assert.ok(manifest.author && manifest.description);
   assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
-  assert.equal(manifest.version, require("../package.json").version);
+  assert.equal(manifest.version, require("../../package.json").version);
   assert.equal(
     require("../../versions.json")[manifest.version],
     manifest.minAppVersion,
@@ -78,15 +78,16 @@ test("installable ZIP contains exactly the three release assets with embedded re
   );
   const unpack = (name) => inflateRawSync(Buffer.from(packed[name], "base64"));
   for (const [name, path] of Object.entries({
-    "pandoc.wasm": "node_modules/pandoc-wasm/src/pandoc.wasm",
-    "sql-wasm.wasm": "node_modules/sql.js/dist/sql-wasm.wasm",
+    "sql-wasm.wasm": "../node_modules/sql.js/dist/sql-wasm.wasm",
     "default.csl": "resources/default.csl",
     "reference.docx": "resources/reference.docx",
     "ru.xml": "resources/ru.xml",
-    "live.lua": "resources/live.lua",
   }))
     assert.ok(unpack(name).equals(fs.readFileSync(path)), name);
-  for (const name of ["word.js", "indexer.cjs"]) {
+  assert.ok(zip[prefix + "main.js"].length < 5000000);
+  assert.ok(!("pandoc.wasm" in packed));
+  assert.doesNotMatch(js, /child_process|navigator\.clipboard|\.getFiles\(\)/);
+  for (const name of ["indexer.cjs"]) {
     const self = {};
     require("node:vm").runInNewContext(unpack(name).toString(), {
       self,

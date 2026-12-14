@@ -35,6 +35,11 @@ export type Mark = {
   digest?: string;
   html?: string;
   layout?: string;
+  documentId?: string;
+  blocks?: string;
+  mapFile?: string;
+  partner?: string;
+  pdfHash?: string;
 };
 export type Clip = {
   item: Item;
@@ -42,6 +47,7 @@ export type Clip = {
   mark: Mark;
   body: string;
   plain: string;
+  mapped?: import("./source-map").SelectionMap;
   locator?: string;
   range: Range;
   refs?: Map<string, Mark>;
@@ -55,6 +61,7 @@ export type Hit = {
   end: number;
   start: number;
   stop: number;
+  mapped?: import("./source-map").SelectionMap;
   locator?: string;
   attachment: string;
 };

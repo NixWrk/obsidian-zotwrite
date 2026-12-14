@@ -1,8 +1,8 @@
 # ZotWrite for Obsidian
 
-**English** · [Русский](README.ru.md) · [Download zotwrite.zip](https://github.com/NixWrk/obsidian-zotwrite/releases/latest/download/zotwrite.zip)
+**English** · [Русский](README.ru.md) · [Download ZotWrite](https://github.com/NixWrk/obsidian-zotwrite/releases/latest)
 
-Read PDFs and HTML articles next to your notes, quote a passage with its source and export the draft to Word. Version 0.5.0 targets Windows with Obsidian Desktop 1.15.1 or later and a local Zotero library. The standalone plugin includes Pandoc WASM and SQLite. No Python, system Pandoc or additional Obsidian plugins are required.
+Read PDFs and HTML articles next to your notes, quote a passage with its source and export the draft to Word. Version 0.6.0 targets Windows with Obsidian Desktop 1.15.1 or later and a local Zotero library. The standalone plugin includes SQLite and an offline DOCX exporter. No Python, system Pandoc or additional Obsidian plugins are required.
 
 ## Installation and updates
 
@@ -11,7 +11,7 @@ Read PDFs and HTML articles next to your notes, quote a passage with its source 
 **Manual installation**
 
 1. Open Zotero once and make sure the library and attachments you need are available locally.
-2. Download **zotwrite.zip** from [Releases](https://github.com/NixWrk/obsidian-zotwrite/releases). Close Obsidian and extract it into `.obsidian/plugins/` inside your vault. The resulting directory should look like this.
+2. Close Obsidian. Create the folder below and download all three files from [the latest release](https://github.com/NixWrk/obsidian-zotwrite/releases/latest) into it.
 
 ```text
 .obsidian/plugins/zotwrite/
@@ -20,9 +20,9 @@ Read PDFs and HTML articles next to your notes, quote a passage with its source 
   styles.css
 ```
 
-3. Open Obsidian and enable **ZotWrite** under **Settings → Community plugins**. The status bar shows the library and item counts when indexing finishes. By default the plugin attempts to start Zotero minimized. You can turn this off in settings.
+3. Open Obsidian and enable **ZotWrite** under **Settings → Community plugins**. The status bar shows the library and item counts when indexing finishes. To open Zotero when you start the plugin, enable **Open Zotero at startup**. The system’s Zotero URI handler may bring the active window to the front. This option is off by default.
 
-For a manual update, replace the three files with Obsidian closed. Keep `data.json` for settings and citation key history. Older standalone builds may have extra files. Version 0.5.0 reads its own bundled resources. The repository’s `Start.cmd` is only for the [legacy ZotLit prototype](../PROTOTYPE.ru.md).
+For a manual update, replace the three files with Obsidian closed. Keep `data.json` for settings and citation key history. Older standalone builds may have extra files. Version 0.6.0 reads its own bundled resources. The repository’s `Start.cmd` is only for the [legacy ZotLit prototype](../PROTOTYPE.ru.md).
 
 ## Upgrading from Zotero Science
 
@@ -40,7 +40,7 @@ The plugin reads the Obsidian language when it loads. Russian locales use Russia
 - Click **PDF**, **HTML RU** or **HTML EN** to open an attachment on the right. **Enter** opens the default attachment. Use **Insert citation** or **Shift+Enter** to cite a work without quoting. Typing `@` followed by two characters also starts a search.
 - Select a passage and click **Insert quote** or drag the handle into your note. The plugin inserts the quotation, a Pandoc key such as `[@smith2025, p. 102]` and a link to the passage. When available, formulas retain their TeX source. Copy and paste also work in the same window.
 - In Live Preview or Reading view, click a formatted citation or bibliography entry to reopen its PDF or HTML. Grouped citations let you pick a source. If no local file is available, the item card can open its DOI. Editing the citation reveals its Markdown.
-- Use **Sources** to inspect mentions or copy the bibliography. **Check sources** reports missing keys and page numbers. You can hide the editor toolbar and use the ribbon or command palette instead.
+- Use **Sources** to inspect mentions or select the bibliography for copying with Ctrl+C. **Check sources** reports missing keys and page numbers. You can hide the editor toolbar and use the ribbon or command palette instead.
 
 ## Settings and sync
 
@@ -72,9 +72,15 @@ docx-after:
 
 You can also use `builtin:gost` or an installed Zotero style such as `zotero:ieee`. Check the formatting before submission, especially with multilingual CSL layouts.
 
+### What the compact exporter supports
+
+The standard release writes Markdown paragraphs, headings, quotes, lists, tables, local images, CSL citations and editable Word equations. Unsupported TeX is preserved with a warning. A reference DOCX supplies styles, fonts, theme, margins and page size. Its body and custom headers and footers are not imported. Use the cover and appendix options for extra pages. For complex Pandoc syntax, use the optional local build below.
+
 ## Matching translated passages
 
-For Russian HTML, the plugin looks for the original HTML on the same Zotero item. It compares nearby paragraphs, numbers, references and formulas, then searches the PDF text layer. A paragraph link may span two PDF pages. A physical page in the viewer can differ from a journal page. If the publication number cannot be confirmed, only the PDF link is kept. Ambiguous matches can leave only the HTML link.
+With a v1 source map, ZotWrite matches selected block IDs across the original HTML and translation on the same Zotero item. It checks both maps and the full PDF SHA-256, then highlights the corresponding regions using the page crop and rotation. If the PDF is missing or differs, the HTML counterpart remains available. A partial selection in a block spanning two pages links to both pages without guessing a citation page. A whole block can give a confirmed range. Without a source map, text search remains available.
+
+For older Russian HTML, the plugin looks for the original HTML on the same Zotero item. It compares nearby paragraphs, numbers, references and formulas, then searches the PDF text layer. A paragraph link may span two PDF pages. A physical page in the viewer can differ from a journal page. If the publication number cannot be confirmed, only the PDF link is kept. Ambiguous matches can leave only the HTML link.
 
 | Local sample | Version | Original paragraph | PDF link | Citation page |
 | --- | --- | ---: | ---: | ---: |
@@ -87,13 +93,14 @@ These historical counts measure coverage. Individual matches were not manually v
 
 ## Limitations and privacy
 
+- See [access and privacy](../README.md#english) for the read-only access to Zotero files outside the vault and the user-triggered clipboard events.
 - Desktop Windows only. Registered Zotero profiles are detected locally. Keep `data.json` private. It contains key history and the primary profile path.
 - The HTML reader disables scripts, external images and site styles. It supports embedded images, tables and TeX formulas. There is no OCR. PDF search requires a text layer and direct selections are limited to one page.
 - Basic Pandoc keys and page locators are supported. Mobile, external bibliography-only workflows and Zotero annotation import are outside this release. Avoid enabling multiple handlers for legacy ZotLit links in the same vault.
 
 ## Development
 
-From `plugin/` with Node.js 22.18+ and npm, run
+From the repository root with Node.js 22.18+ and npm, run
 
 ```sh
 npm ci --ignore-scripts --legacy-peer-deps
@@ -101,6 +108,8 @@ npm run check
 npm test
 ```
 
-The build produces `dist/zotwrite/` and `dist/zotwrite.zip`. Tests cover language selection, packaged resources, citations, article matching and local Word export. To release, update the plugin and package versions and `RELEASE.md`, then push a numeric tag matching `manifest.json`. The [release workflow](../.github/workflows/release.yml) checks and publishes the three files, ZIP, checksums and credits.
+The standard build produces `plugin/dist/zotwrite/` and a local `plugin/dist/zotwrite.zip`. The optional `npm run build:pandoc` builds the previous offline Pandoc engine under `plugin/dist/pandoc/`. Its main.js exceeds the 5 MB Sync Standard limit. Use one build per vault. To include the separate Zotero Automation test, set `ZOTWRITE_FIXTURE` to the directory containing source.pdf, original.html, ru.html and expected.json.
+
+Update the root manifest, versions.json, package files and plugin/RELEASE.md before pushing a numeric version tag. The [release workflow](../.github/workflows/release.yml) runs tests and generates GitHub attestations for the three published files.
 
 [Third-party notices](NOTICES.md) · [DOCX merger license](src/vendor/LICENSE) · [Roadmap](../ROADMAP.md)

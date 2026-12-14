@@ -7,7 +7,9 @@ import {
   editorInfoField,
   setIcon,
   setTooltip,
-  type TFile,
+  TFile,
+  TFolder,
+  type DropdownComponent,
 } from "obsidian";
 import { showPanel } from "@codemirror/view";
 import type ZotWrite from "./main";
@@ -150,8 +152,91 @@ export class Actions {
   }
 }
 
+// Only list the folder opened by the user. Do not index the whole vault to build a dropdown.
+class PickFile extends Modal {
+  constructor(
+    p: ZotWrite,
+    private ext: string,
+    private choose: (path: string) => void,
+  ) {
+    super(p.app);
+  }
+  onOpen() {
+    this.folder(this.app.vault.getRoot());
+  }
+  folder(dir: TFolder) {
+    this.setTitle(this.ext.toUpperCase() + " · " + dir.path);
+    this.contentEl.empty();
+    const parent = dir.parent;
+    if (parent)
+      this.contentEl.createEl("button", { text: "↑ .." }).onclick = () =>
+        this.folder(parent);
+    for (const entry of dir.children
+      .filter(
+        (f) =>
+          f instanceof TFolder ||
+          (f instanceof TFile && f.extension.toLowerCase() === this.ext),
+      )
+      .sort((a, b) => a.name.localeCompare(b.name))) {
+      const row = new Setting(this.contentEl).setName(entry.name);
+      row.addButton((b) =>
+        b
+          .setIcon(entry instanceof TFolder ? "folder-open" : "check")
+          .setTooltip(entry.name)
+          .onClick(() => {
+            if (entry instanceof TFolder) this.folder(entry);
+            else {
+              this.close();
+              this.choose(entry.path);
+            }
+          }),
+      );
+    }
+  }
+}
+
+function fileOption(
+  p: ZotWrite,
+  d: DropdownComponent,
+  ext: string,
+  value: string,
+  change: (path: string) => Promise<void>,
+) {
+  const add = (path: string) => {
+    if (path && !Array.from(d.selectEl.options).some((o) => o.value === path))
+      d.addOption(path, path);
+  };
+  add(value);
+  let current = value;
+  const apply = async (path: string) => {
+    add(path);
+    d.setValue(path);
+    d.setDisabled(true);
+    try {
+      await change(path);
+      current = path;
+    } catch (e) {
+      d.setValue(current);
+      p.warn(e);
+    } finally {
+      d.setDisabled(false);
+    }
+  };
+  d.addOption(":pick", t("chooseFile"))
+    .setValue(value)
+    .onChange((path) => {
+      if (path !== ":pick") return void apply(path);
+      d.setValue(current);
+      new PickFile(p, ext, (choice) => void apply(choice)).open();
+    });
+}
+
 export function globalOptions(root: HTMLElement, p: ZotWrite) {
-  const toggle = (name: string, key: "start" | "toolbar", desc: string) => {
+  const toggle = (
+    name: string,
+    key: "openOnStart" | "toolbar",
+    desc: string,
+  ) => {
     new Setting(root)
       .setName(name)
       .setDesc(desc)
@@ -164,7 +249,7 @@ export function globalOptions(root: HTMLElement, p: ZotWrite) {
       );
   };
   toggle(t("toolbar"), "toolbar", t("toolbarHint"));
-  toggle(t("autoStart"), "start", t("autoStartHint"));
+  toggle(t("autoStart"), "openOnStart", t("autoStartHint"));
   for (const [key, name] of [
     ["csl", t("style")],
     ["template", t("template")],
@@ -183,22 +268,27 @@ export function globalOptions(root: HTMLElement, p: ZotWrite) {
       if (key === "csl") {
         for (const [val, label] of p.styles.choices())
           if (val !== baseStyle) d.addOption(val, label);
-      } else
-        for (const f of p.app.vault
-          .getFiles()
-          .filter((f) => f.extension === "docx"))
-          d.addOption(f.path, f.path);
-      d.setValue(p.settings[key]);
-      d.onChange(async (v) => {
-        p.settings[key] = v;
-        try {
-          await p.resources();
-          await p.persist();
-          p.update();
-        } catch (e) {
-          p.warn(e);
-        }
-      });
+      }
+      fileOption(
+        p,
+        d,
+        key === "csl" ? "csl" : "docx",
+        p.settings[key],
+        async (v) => {
+          if (key === "csl" && v) await p.styles.load(v);
+          const previous = p.settings[key];
+          p.settings[key] = v;
+          try {
+            await p.resources();
+            await p.persist();
+            p.update();
+          } catch (e) {
+            p.settings[key] = previous;
+            await p.resources();
+            throw e;
+          }
+        },
+      );
     });
   }
   new Setting(root)
@@ -266,20 +356,13 @@ export class Preferences extends Modal {
         d.addOption("", t("inherit") + inherited);
         if (style) {
           for (const [val, label] of choices) d.addOption(val, label);
-        } else
-          for (const f of this.app.vault
-            .getFiles()
-            .filter((f) => f.extension === "docx"))
-            d.addOption(f.path, f.path);
-        if (
-          meta[key] &&
-          !Array.from(d.selectEl.options).some((o) => o.value === meta[key])
-        )
-          d.addOption(meta[key], t("unavailable") + meta[key]);
-        d.setValue(meta[key] || "");
-        d.onChange(async (val) => {
-          d.setDisabled(true);
-          try {
+        }
+        fileOption(
+          p,
+          d,
+          style ? "csl" : "docx",
+          meta[key] || "",
+          async (val) => {
             if (style && val) await p.styles.load(val);
             const note = p.note();
             if (note?.file === file) await note.save();
@@ -288,13 +371,8 @@ export class Preferences extends Modal {
               else delete fm[key];
             });
             p.update();
-          } catch (e) {
-            p.warn(e);
-            d.setValue(meta[key] || "");
-          } finally {
-            d.setDisabled(false);
-          }
-        });
+          },
+        );
       });
     }
     root.createEl("p", {

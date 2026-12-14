@@ -12,6 +12,14 @@ import {
   clean,
 } from "./model";
 import { renderHtml, serialize, offsets, highlight, linkNumbers } from "./html";
+import {
+  readMap,
+  selectedMap,
+  mappedPages,
+  viewportRect,
+  type ArticleMap,
+  type Span,
+} from "./source-map";
 import { openPdf } from "./pdf";
 import type ZotWrite from "./main";
 export const READER = "zotwrite-article";
@@ -115,6 +123,7 @@ export class Reader extends ItemView {
     );
     const cleanups: (() => void)[] = [];
     this.dispose = () => cleanups.splice(0).forEach((f) => f());
+    let sourceMap: ArticleMap | undefined;
     let zoom = 1,
       mark: Mark = { attachment: file.key },
       refs = new Map<string, Mark>(),
@@ -132,6 +141,7 @@ export class Reader extends ItemView {
         const raw = await fs.readFile(file.path, "utf8");
         if (this.seq !== token) return;
         const rendered = renderHtml(article, raw, file.key);
+        sourceMap = rendered.sourceMap;
         refs = rendered.refs;
         mark = {
           ...mark,
@@ -141,27 +151,68 @@ export class Reader extends ItemView {
         draw = async () => {
           article.style.fontSize = zoom + "em";
         };
-        if (state.ref) {
+        if (
+          state.selection &&
+          state.digest === mark.digest &&
+          state.layout === "1" &&
+          highlight(article, state.selection)
+        ) {
+          // Prefer the exact range while the translated attachment is unchanged.
+        } else if (state.blocks && state.documentId) {
+          const ids = String(state.blocks).split(",");
+          const hits = Array.from(
+            article.querySelectorAll<HTMLElement>("[data-z2m-block-id]"),
+          ).filter((el) => ids.includes(el.dataset.z2mBlockId!));
+          if (
+            sourceMap?.id === state.documentId &&
+            hits.length === ids.length
+          ) {
+            hits.forEach((el) => el.classList.add("zs-hit"));
+            hits[0].scrollIntoView({ block: "center" });
+          } else new Notice(t("noHighlight"));
+        } else if (state.ref) {
           const el = rendered.targets.get(state.ref);
           if (el) {
             el.classList.add("zs-hit");
             el.scrollIntoView({ block: "center" });
           } else new Notice(t("missingLink"));
-        } else if (state.selection) {
-          if (
-            state.digest !== mark.digest ||
-            state.layout !== "1" ||
-            !highlight(article, state.selection)
-          )
-            new Notice(t("noHighlight"));
-        }
+        } else if (state.selection) new Notice(t("noHighlight"));
       } else {
-        const { pdf, js } = await openPdf(file);
+        const { pdf, js } = await openPdf(file, state.pdfHash);
         if (token !== this.seq) {
           await pdf.destroy();
           return;
         }
         cleanups.push(() => void pdf.destroy());
+        let regions: Span[] = [];
+        if (state.mapFile && state.blocks && state.pdfHash) {
+          const source = item.files.find(
+            (f) => f.key === state.mapFile && f.kind === "html",
+          );
+          const partner = item.files.find(
+            (f) => f.key === state.partner && f.kind === "html",
+          );
+          if (source && partner) {
+            const [raw, original] = await Promise.all(
+              [source, partner].map((f) =>
+                fs.readFile(f.path, "utf8").catch(() => ""),
+              ),
+            );
+            if (token !== this.seq) return;
+            const map = readMap(article.ownerDocument, raw);
+            const other = readMap(article.ownerDocument, original);
+            if (map && other && map.id === state.documentId)
+              regions =
+                mappedPages(
+                  { map, ids: String(state.blocks).split(","), whole: false },
+                  other,
+                  state.pdfHash,
+                  pdf.numPages,
+                )?.pages || [];
+          }
+          if (!regions.some((r) => r.page === Number(state.page)))
+            new Notice(t("noHighlight"));
+        }
         let num = Math.min(pdf.numPages, Math.max(1, Number(state.page) || 1)),
           version = 0;
         const turn = (n: number) => {
@@ -225,6 +276,26 @@ export class Reader extends ItemView {
           });
           await Promise.all([painting.promise, text.render()]);
           if (current !== version || token !== this.seq) return;
+          const region = regions.find((s) => s.page === n);
+          if (region) {
+            for (const rect of region.rects) {
+              const { left, top, width, height } = viewportRect(
+                page.view,
+                viewport,
+                rect,
+              );
+              const box = article.createDiv("zs-pdf-region");
+              Object.assign(box.style, {
+                left: left + "px",
+                top: top + "px",
+                width: width + "px",
+                height: height + "px",
+              });
+            }
+            article
+              .querySelector(".zs-pdf-region")
+              ?.scrollIntoView({ block: "center" });
+          }
           if (Number(state.page) === n && state.selection) {
             let sel = String(state.selection);
             if (/^\d+,\d+,\d+,\d+$/.test(sel)) {
@@ -268,15 +339,22 @@ export class Reader extends ItemView {
               )
             : plain;
         if (!body) return;
+        const mapped = sourceMap
+          ? selectedMap(article, range, sourceMap)
+          : undefined;
         return {
           item,
           file,
           plain,
           range,
+          mapped,
           body,
           refs,
           mark: {
             ...mark,
+            ...(mapped
+              ? { documentId: mapped.map.id, blocks: mapped.ids.join(",") }
+              : {}),
             selection: offsets(node, range),
             ...(file.kind === "html" ? { layout: "1" } : {}),
           },
@@ -379,18 +457,18 @@ export class Reader extends ItemView {
       e.clipboardData.setData("application/x-zotwrite", token);
       e.preventDefault();
       e.stopPropagation();
-      this.plugin.clipboard = { token, clip: c, time: Date.now() };
+      this.plugin.rememberCopy(c, token);
     };
     win.addEventListener("pointerdown", start, true);
     win.addEventListener("pointerup", refresh, true);
-    doc.addEventListener("copy", copy, true);
+    article.addEventListener("copy", copy, true);
     const pane = article.parentElement!;
     pane.addEventListener("scroll", clear);
     return () => {
       clear();
       win.removeEventListener("pointerdown", start, true);
       win.removeEventListener("pointerup", refresh, true);
-      doc.removeEventListener("copy", copy, true);
+      article.removeEventListener("copy", copy, true);
       pane.removeEventListener("scroll", clear);
     };
   }

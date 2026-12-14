@@ -1,7 +1,9 @@
 const fs = require("node:fs"),
   esbuild = require("esbuild"),
   { deflateRawSync } = require("node:zlib");
-const out = "dist/zotwrite";
+process.chdir(__dirname);
+const pandoc = process.argv.includes("--pandoc");
+const out = pandoc ? "dist/pandoc/zotwrite" : "dist/zotwrite";
 fs.mkdirSync(out, { recursive: true });
 const external = [
   "fs",
@@ -13,8 +15,10 @@ const external = [
 ];
 function build(entry, outfile, platform = "node", footer = "") {
   return esbuild.buildSync({
+    absWorkingDir: __dirname,
     write: !!outfile,
     footer: { js: footer },
+    define: { ZOTWRITE_PANDOC: String(pandoc) },
     entryPoints: [entry],
     outfile,
     bundle: true,
@@ -29,17 +33,23 @@ function build(entry, outfile, platform = "node", footer = "") {
 const embedded = {};
 for (const [name, entry] of Object.entries({
   "indexer.cjs": "src/indexer.ts",
-  "word.js": "src/word-worker.ts",
+  ...(pandoc ? { "word.js": "src/word-worker.ts" } : {}),
 })) {
   embedded[name] = build(entry, undefined, "browser").outputFiles[0].contents;
 }
-for (const name of ["default.csl", "reference.docx", "ru.xml", "live.lua"])
+for (const name of [
+  "default.csl",
+  "reference.docx",
+  "ru.xml",
+  ...(pandoc ? ["live.lua"] : []),
+])
   embedded[name] = fs.readFileSync("resources/" + name);
-embedded["pandoc.wasm"] = fs.readFileSync(
-  "node_modules/pandoc-wasm/src/pandoc.wasm",
-);
+if (pandoc)
+  embedded["pandoc.wasm"] = fs.readFileSync(
+    "../node_modules/pandoc-wasm/src/pandoc.wasm",
+  );
 embedded["sql-wasm.wasm"] = fs.readFileSync(
-  "node_modules/sql.js/dist/sql-wasm.wasm",
+  "../node_modules/sql.js/dist/sql-wasm.wasm",
 );
 const payload = Object.fromEntries(
   Object.entries(embedded).map(([name, bytes]) => [
@@ -47,17 +57,17 @@ const payload = Object.fromEntries(
     deflateRawSync(bytes, { level: 6 }).toString("base64"),
   ]),
 );
-build("test/api.ts", "dist/api.cjs");
+if (!pandoc) build("test/api.ts", "dist/api.cjs");
 const manifest = require("../manifest.json");
 if (
-  manifest.version !== require("./package.json").version ||
+  manifest.version !== require("../package.json").version ||
   manifest.id !== "zotwrite" ||
   require("../versions.json")[manifest.version] !== manifest.minAppVersion
 )
   throw Error("Check plugin version and ID");
 fs.copyFileSync("../manifest.json", out + "/manifest.json");
 const css = fs
-  .readFileSync("node_modules/katex/dist/katex.min.css", "utf8")
+  .readFileSync("../node_modules/katex/dist/katex.min.css", "utf8")
   .replace(
     /url\(fonts\/([^)]*)\)/g,
     (_, name) =>
@@ -65,7 +75,7 @@ const css = fs
       name.split(".").pop() +
       ";base64," +
       fs
-        .readFileSync("node_modules/katex/dist/fonts/" + name)
+        .readFileSync("../node_modules/katex/dist/fonts/" + name)
         .toString("base64") +
       ")",
   );
@@ -82,11 +92,17 @@ for (const dir of [
   "fflate",
   "ini",
   "sql.js",
-  "pandoc-wasm",
-  "@bjorn3/browser_wasi_shim",
+  ...(pandoc ? ["pandoc-wasm", "@bjorn3/browser_wasi_shim"] : []),
+  "markdown-it",
+  "mathml2omml",
+  "entities",
+  "linkify-it",
+  "mdurl",
+  "punycode.js",
+  "uc.micro",
   "citeproc",
 ]) {
-  const root = "node_modules/" + dir;
+  const root = "../node_modules/" + dir;
   const license = fs.readdirSync(root).find((f) => /^LICEN[CS]E/i.test(f));
   notices +=
     "\n" +
@@ -114,10 +130,12 @@ build(
     licenses.replaceAll("*/", "* /") +
     "\n*/",
 );
+if (!pandoc && fs.statSync(out + "/main.js").size >= 5_000_000)
+  throw Error("Obsidian Sync file limit exceeded");
 const { zipSync } = require("fflate");
 const release = ["manifest.json", "main.js", "styles.css"];
 fs.writeFileSync(
-  "dist/zotwrite.zip",
+  out + ".zip",
   zipSync(
     Object.fromEntries(
       release.map((f) => ["zotwrite/" + f, fs.readFileSync(out + "/" + f)]),

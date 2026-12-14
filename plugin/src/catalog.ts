@@ -315,12 +315,18 @@ export async function scan(
           /^[A-Z\d]{8}$/.test(k)
         )
           dest = path.join(p.dir, "storage", k, raw.slice(8));
-        if (mode === 2)
-          dest = raw.startsWith("attachments:")
-            ? p.linked
-              ? path.resolve(p.linked, raw.slice(12))
-              : ""
-            : raw;
+        if (mode === 2) {
+          if (!raw.startsWith("attachments:")) dest = raw;
+          else if (p.linked) {
+            const resolved = path.resolve(p.linked, raw.slice(12));
+            const relative = path.relative(p.linked, resolved);
+            if (
+              !relative.startsWith(".." + path.sep) &&
+              !path.isAbsolute(relative)
+            )
+              dest = resolved;
+          }
+        }
         if (
           !path.isAbsolute(dest) ||
           /^[/\\]{2}/.test(dest) ||
