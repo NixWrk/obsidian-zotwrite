@@ -1,7 +1,10 @@
 name: Release Obsidian plugin
 on:
   push:
-    tags: ['[0-9]+.[0-9]+.[0-9]+']
+    tags: ['*.*.*']
+    branches: [main]
+    paths: ['.github/workflows/release.yml']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -17,20 +20,44 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Resolve the existing version tag and build only its committed files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./manifest.json').version")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "$GITHUB_REF_NAME" = "$version"
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          if gh release view "$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "RELEASE_EXISTS=yes" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/checkout@v4
+        if: env.RELEASE_EXISTS != 'yes'
+        with:
+          ref: refs/tags/${{ env.VERSION }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
+        if: env.RELEASE_EXISTS != 'yes'
         with:
           node-version: '22.18.0'
       - name: Check release tag
-        run: test "$(node -p "require('./manifest.json').version")" = "$GITHUB_REF_NAME"
+        if: env.RELEASE_EXISTS != 'yes'
+        run: test "$(node -p "require('./manifest.json').version")" = "$VERSION"
       - run: npm ci --ignore-scripts --legacy-peer-deps
+        if: env.RELEASE_EXISTS != 'yes'
       - run: npm run check
+        if: env.RELEASE_EXISTS != 'yes'
       - run: npm test
+        if: env.RELEASE_EXISTS != 'yes'
       - name: Publish tested plugin
+        if: env.RELEASE_EXISTS != 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd dist
           sha256sum zotero-science.zip zotero-science/{main.js,manifest.json,styles.css} > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Zotero Science $GITHUB_REF_NAME" --notes-file ../RELEASE.md \
+          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Zotero Science $VERSION" --notes-file ../RELEASE.md \
             zotero-science/{main.js,manifest.json,styles.css} zotero-science.zip ThirdParty.txt SHA256SUMS
