@@ -1,5 +1,8 @@
+import { asset } from "./assets";
+import { t, setLanguage, language } from "./i18n";
 import {
   Plugin,
+  getLanguage,
   Menu,
   Modal,
   MarkdownView,
@@ -89,16 +92,13 @@ export default class Science extends Plugin {
       | undefined;
   }
   async resources() {
-    const read = async (name: string, fallback: string) => {
+    const read = async (name: string) => {
       const file =
         name && this.app.vault.getAbstractFileByPath(normalizePath(name));
       if (file instanceof TFile)
         return Buffer.from(await this.app.vault.readBinary(file));
-      if (name)
-        new Notice(
-          "Не найден файл " + name + ". Используется базовый вариант.",
-        );
-      return fs.readFile(join(this.dir, fallback));
+      if (name) new Notice(t("missingFile") + name + t("defaultUsed"));
+      return asset("reference.docx");
     };
     this.styles.cache.clear();
     this.custom.clear();
@@ -109,8 +109,8 @@ export default class Science extends Plugin {
       this.warn(e);
       this.style = await this.styles.load(baseStyle);
     }
-    this.template = await read(this.settings.template, "reference.docx");
-    this.locale = await fs.readFile(join(this.dir, "ru.xml"), "utf8");
+    this.template = await read(this.settings.template);
+    this.locale = asset("ru.xml").toString("utf8");
     this.memo = undefined;
   }
   styleKey(file?: TFile | null) {
@@ -150,32 +150,33 @@ export default class Science extends Plugin {
     try {
       if (style) value = renderCitations(found, this.items, style, this.locale);
     } catch (e) {
-      this.warn("Ошибка CSL · " + e);
+      this.warn(t("cslError") + e);
     }
     this.memo = { key, value };
     return value;
   }
   async onload() {
+    setLanguage(getLanguage());
     const { workspace: w, vault } = this.app;
     if (!(vault.adapter instanceof FileSystemAdapter))
-      throw Error("Требуется локальное хранилище");
+      throw Error(t("localVault"));
     this.dir = join(vault.adapter.getBasePath(), this.manifest.dir!);
     Object.assign(this.settings, (await this.loadData()) || {});
-    this.styles = new Styles(this.app, this.dir);
+    this.styles = new Styles(this.app);
     await this.styles.discover();
     await this.resources();
     this.statusEl = this.addStatusBarItem();
-    this.statusEl.setText("Zotero · Чтение…");
+    this.statusEl.setText(t("reading"));
     this.statusEl.addClass("mod-clickable");
     const search = () => {
       if (this.catalog) new Picker(this).open();
       else {
-        new Notice("Обновление каталога Zotero…");
+        new Notice(t("reloading"));
         void this.refresh(true);
       }
     };
     this.statusEl.onclick = search;
-    this.addRibbonIcon("library", "Найти статью в Zotero", search);
+    this.addRibbonIcon("library", t("findInZotero"), search);
     this.actions = new Actions(this, search);
     this.actions.install();
     this.registerView(READER, (l) => new Reader(l, this));
@@ -183,7 +184,7 @@ export default class Science extends Plugin {
     this.addSettingTab(new Options(this.app, this));
     this.addCommand({
       id: "search",
-      name: "Найти статью",
+      name: t("find"),
       hotkeys: [{ modifiers: ["Mod", "Shift"], key: "J" }],
       callback: search,
     });
@@ -196,17 +197,17 @@ export default class Science extends Plugin {
     };
     this.addCommand({
       id: "sources",
-      name: "Источники заметки",
+      name: t("noteSources"),
       callback: this.actions.sources,
     });
     this.addCommand({
       id: "preferences",
-      name: "Оформление заметки и общие настройки",
+      name: t("settingsCommand"),
       callback: () => new Preferences(this).open(),
     });
     this.addCommand({
       id: "refresh",
-      name: "Обновить каталог",
+      name: t("refreshCommand"),
       callback: () => void this.refresh(true),
     });
     this.actions.check = () => {
@@ -227,10 +228,10 @@ export default class Science extends Plugin {
         ).length;
       new Notice(
         [
-          "Работ в тексте · " + keys.size,
-          "Без печатной страницы · " + noPage,
-          lost.length ? "Не найдены · " + lost.join(", ") : "Все ключи найдены",
-          aliases.length ? "Прежние ключи · " + aliases.join(", ") : "",
+          t("cited") + keys.size,
+          t("noPages") + noPage,
+          lost.length ? t("notFound") + lost.join(", ") : t("allFound"),
+          aliases.length ? t("aliases") + aliases.join(", ") : "",
         ]
           .filter(Boolean)
           .join("\n"),
@@ -239,13 +240,13 @@ export default class Science extends Plugin {
     };
     this.addCommand({
       id: "check",
-      name: "Проверить источники перед отправкой",
+      name: t("checkCommand"),
       callback: this.actions.check,
     });
     for (const [id, title] of [
-      ["delivery", "Передача"],
-      ["local", "Локальные файлы"],
-      ["editing", "Живые ссылки Zotero"],
+      ["delivery", t("delivery")],
+      ["local", t("local")],
+      ["editing", t("editing")],
     ] as const) {
       this.addCommand({
         id: "word-" + id,
@@ -316,7 +317,7 @@ export default class Science extends Plugin {
     const follow = (params: any) => {
       const item = this.catalog?.items.find((i) => i.key === params.item);
       if (item && params.attachment) void this.open(item, params);
-      else new Notice("Источник не найден в каталоге Zotero");
+      else new Notice(t("missingSource"));
     };
     this.registerObsidianProtocolHandler("science-fragment", follow);
     if (!(this.app as any).plugins?.enabledPlugins?.has("zotlit"))
@@ -461,17 +462,16 @@ export default class Science extends Plugin {
         : null;
       const data = await scan(
         async (db, sql) => {
-          if (this.closed) throw Error("Остановлено");
+          if (this.closed) throw Error(t("stopped"));
           if (!this.worker) {
             src = URL.createObjectURL(
-              new Blob(
-                [await fs.readFile(join(this.dir, "indexer.cjs"), "utf8")],
-                { type: "text/javascript" },
-              ),
+              new Blob([asset("indexer.cjs").toString("utf8")], {
+                type: "text/javascript",
+              }),
             );
             this.worker = new Worker(src);
             this.worker.postMessage({
-              wasm: await fs.readFile(join(this.dir, "sql-wasm.wasm")),
+              wasm: asset("sql-wasm.wasm"),
             });
           }
           const w = this.worker;
@@ -487,7 +487,7 @@ export default class Science extends Plugin {
       );
       if (!data || this.closed) return;
       if (data.errors.length && this.catalog) {
-        new Notice("Одна из библиотек занята. Сохранён предыдущий каталог.");
+        new Notice(t("stale"));
         return;
       }
       const first = !this.catalog;
@@ -507,7 +507,7 @@ export default class Science extends Plugin {
       this.statusEl.setText(
         "Zotero · " +
           Object.keys(data.folders).length +
-          " библ. · " +
+          t("libraries") +
           data.items.length +
           (data.errors.length ? " ⚠" : ""),
       );
@@ -522,7 +522,7 @@ export default class Science extends Plugin {
       }
     } catch (e) {
       if (!this.closed) {
-        this.statusEl.setText("Zotero · Повторить");
+        this.statusEl.setText(t("retry"));
         if (force) this.warn(e);
       }
     } finally {
@@ -538,14 +538,14 @@ export default class Science extends Plugin {
     el.setAttribute("role", "link");
     el.title =
       keys.length > 1
-        ? "Выбрать источник"
-        : this.items.get(keys[0])?.csl.title || "Открыть источник";
+        ? t("choose")
+        : this.items.get(keys[0])?.csl.title || t("openSource");
     const activate = () => {
       const items = keys
         .map((k) => this.items.get(k))
         .filter((i): i is Item => !!i);
       if (!items.length) {
-        new Notice("Источник не найден в каталоге");
+        new Notice(t("missingRecord"));
         return;
       }
       if (items.length === 1) return this.openSource(items[0]);
@@ -586,12 +586,12 @@ export default class Science extends Plugin {
     modal.setTitle(cslTitle(item));
     modal.contentEl.createEl("p", { text: item.library + " · " + item.cite });
     modal.contentEl.createEl("p", {
-      text: "В этой библиотеке нет локального PDF или HTML. Проверьте загрузку вложений в Zotero.",
+      text: t("missingAttachment"),
     });
     const doi = item.csl.DOI;
     if (typeof doi === "string" && /^10\.\d{4,9}\/\S+$/i.test(doi))
       modal.contentEl.createEl("a", {
-        text: "Открыть DOI",
+        text: t("doi"),
         href: "https://doi.org/" + doi,
         attr: { target: "_blank", rel: "noreferrer" },
       });
@@ -609,7 +609,7 @@ export default class Science extends Plugin {
   }
   insert(view: MarkdownView, item: Item, clip?: Clip, pos?: number) {
     if (view.getMode() !== "source" || !view.file) {
-      new Notice("Откройте заметку для редактирования");
+      new Notice(t("editNote"));
       return;
     }
     const editor = view.editor,
@@ -632,9 +632,9 @@ export default class Science extends Plugin {
       const tail = clip
         ? " · [" +
           (pdf
-            ? "PDF · лист " + clip.mark.page
+            ? t("pdfPage") + clip.mark.page
             : clip.file.lang === "RU" && item.files.some((f) => f.lang === "EN")
-              ? "HTML · перевод"
+              ? t("translation")
               : "HTML") +
           "](" +
           url(clip.mark) +
@@ -719,7 +719,7 @@ export default class Science extends Plugin {
           }
         }
         if (!hit) {
-          new Notice("Цитата сохранена. Однозначного совпадения в PDF нет.");
+          new Notice(t("noMatch"));
           return;
         }
         const ix = indices.find((x) => x.attachment === hit!.attachment)!;
@@ -734,15 +734,15 @@ export default class Science extends Plugin {
         };
         let extra =
           " · [PDF · " +
-          (blockMatch ? "абзац · " : "") +
-          "лист " +
+          (blockMatch ? t("paragraph") : "") +
+          t("page") +
           hit.page +
           "](" +
           url(mark) +
           ")";
         if (hit.end !== hit.page)
           extra +=
-            " [лист " +
+            t("nextPage") +
             hit.end +
             "](" +
             url({
@@ -766,9 +766,9 @@ export default class Science extends Plugin {
     void enrich().catch((e) => this.warn(e));
   }
   async exportWord(profile: Profile) {
-    if (this.exporting) throw Error("Экспорт уже выполняется");
+    if (this.exporting) throw Error(t("exportBusy"));
     const view = this.note();
-    if (!view?.file) throw Error("Откройте заметку");
+    if (!view?.file) throw Error(t("openNote"));
     const file = view.file,
       v = this.app.vault;
     let text = view.editor.getValue();
@@ -789,7 +789,7 @@ export default class Science extends Plugin {
               file.path,
             );
             if (!f || f.extension.toLowerCase() !== "docx")
-              throw Error("Не найден DOCX в хранилище · " + name);
+              throw Error(t("missingDocx") + name);
             return {
               name: f.basename,
               bytes: new Uint8Array(await v.readBinary(f)),
@@ -831,22 +831,30 @@ export default class Science extends Plugin {
       images[alias] = new Blob([await v.readBinary(image)]);
       input.text = input.text.replace(match[0], "![](" + alias + ")");
     }
-    const notice = new Notice("Подготовка Word…", 0);
+    const notice = new Notice(t("preparing"), 0);
     let src = "";
     try {
       src = URL.createObjectURL(
-        new Blob([await fs.readFile(join(this.dir, "word.js"), "utf8")], {
+        new Blob([asset("word.js").toString("utf8")], {
           type: "text/javascript",
         }),
       );
       const worker = (this.exporting = new Worker(src));
-      const wasm = await fs.readFile(join(this.dir, "pandoc.wasm"));
-      const lua = await fs.readFile(join(this.dir, "live.lua"), "utf8");
+      const wasm = asset("pandoc.wasm");
+      const lua = asset("live.lua").toString("utf8");
       const doc: any = await new Promise((ok, fail) => {
         worker.onmessage = (e) =>
           e.data.error ? fail(Error(e.data.error)) : ok(e.data);
         worker.onerror = (e) => fail(Error(e.message));
-        worker.postMessage({ ...input, wasm, style, template, lua, images });
+        worker.postMessage({
+          language,
+          ...input,
+          wasm,
+          style,
+          template,
+          lua,
+          images,
+        });
       });
       let bytes = new Uint8Array(doc.bytes);
       if (before.length || after.length)
@@ -862,9 +870,7 @@ export default class Science extends Plugin {
               new TextDecoder().decode(value),
             )
           )
-            throw Error(
-              "В документе есть ссылка на файл с компьютера. Проверьте вложения.",
-            );
+            throw Error(t("localWarning"));
       }
       const folder = "Science Exports";
       if (!(await v.adapter.exists(folder))) await v.createFolder(folder);
@@ -879,18 +885,18 @@ export default class Science extends Plugin {
         ".docx";
       await v.createBinary(name, bytes.buffer);
       new Notice(
-        "Сохранено · " +
+        t("saved") +
           name +
           (doc.warnings.length
             ? "\n" + doc.warnings.slice(0, 2).join("\n")
             : "") +
-          (input.live ? "\nВ Word выполните Zotero → Refresh" : "") +
+          (input.live ? t("wordRefresh") : "") +
           (input.live &&
           style.includes("/styles/gost-r-7-0-5-2008-numeric-alphabetical<") &&
           !this.styles.local.has(
             "zotero:gost-r-7-0-5-2008-numeric-alphabetical",
           )
-            ? "\nГОСТ не найден в Zotero. При обновлении может потребоваться установка стиля."
+            ? t("missingGost")
             : ""),
         9000,
       );

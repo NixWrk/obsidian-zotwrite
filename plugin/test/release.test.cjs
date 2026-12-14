@@ -1,0 +1,84 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const { unzipSync } = require("fflate");
+const { inflateRawSync } = require("node:zlib");
+const api = require("../dist/api.cjs");
+
+test("Obsidian UI locale, citations and fallback", () => {
+  for (const [locale, ru] of [
+    ["ru", true],
+    ["ru-RU", true],
+    ["RU_ru", true],
+    ["en-GB", false],
+    ["de", false],
+    ["", false],
+  ]) {
+    api.setLanguage(locale);
+    assert.equal(api.t("find"), ru ? "Найти статью" : "Find article");
+    assert.equal(api.t("collections"), ru ? "Коллекции" : "Collections");
+    assert.equal(api.t("thisNote"), ru ? "Эта заметка" : "This note");
+    assert.equal(api.t("quote"), ru ? "⠿ Вставить цитату" : "⠿ Insert quote");
+    assert.equal(
+      api.cite("example", "12"),
+      ru ? "[@example, с. 12]" : "[@example, p. 12]",
+    );
+    assert.equal(
+      api.refsSuffix("Body"),
+      "\n\n## " +
+        (ru ? "Список литературы" : "References") +
+        "\n\n::: {#refs}\n:::\n",
+    );
+    for (const heading of ["References", "Список литературы"]) {
+      assert.equal(api.refsSuffix("## " + heading), "\n\n::: {#refs}\n:::\n");
+    }
+    assert.equal(api.refsSuffix("::: {#refs}\n:::"), "");
+    assert.deepEqual(api.parse("[@a, p. 11; @b, с. 9]")[0].pages, ["11", "9"]);
+  }
+});
+
+test("installable ZIP contains exactly the three release assets with embedded resources", () => {
+  const zip = unzipSync(fs.readFileSync("dist/zotero-science.zip"));
+  const prefix = "zotero-science/";
+  const files = ["main.js", "manifest.json", "styles.css"];
+  assert.deepEqual(
+    Object.keys(zip).sort(),
+    files.map((f) => prefix + f),
+  );
+  for (const name of files)
+    assert.ok(
+      fs.readFileSync("dist/" + prefix + name).equals(zip[prefix + name]),
+    );
+  assert.deepEqual(
+    JSON.parse(Buffer.from(zip[prefix + "manifest.json"]).toString()),
+    require("../manifest.json"),
+  );
+  const js = Buffer.from(zip[prefix + "main.js"]).toString();
+  const packed = JSON.parse(
+    /function scienceAssets\(\)\{return (.+?);\}\n/.exec(js)[1],
+  );
+  const unpack = (name) => inflateRawSync(Buffer.from(packed[name], "base64"));
+  for (const [name, path] of Object.entries({
+    "pandoc.wasm": "node_modules/pandoc-wasm/src/pandoc.wasm",
+    "sql-wasm.wasm": "node_modules/sql.js/dist/sql-wasm.wasm",
+    "default.csl": "resources/default.csl",
+    "reference.docx": "resources/reference.docx",
+    "ru.xml": "resources/ru.xml",
+    "live.lua": "resources/live.lua",
+  }))
+    assert.ok(unpack(name).equals(fs.readFileSync(path)), name);
+  for (const name of ["word.js", "indexer.cjs"]) {
+    const self = {};
+    require("node:vm").runInNewContext(unpack(name).toString(), {
+      self,
+      TextEncoder,
+      TextDecoder,
+      URL,
+      Blob,
+      console,
+      crypto,
+      performance,
+    });
+    assert.equal(typeof self.onmessage, "function");
+  }
+});

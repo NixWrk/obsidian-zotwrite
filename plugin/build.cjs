@@ -1,6 +1,6 @@
 const fs = require("node:fs"),
   esbuild = require("esbuild"),
-  path = require("node:path");
+  { deflateRawSync } = require("node:zlib");
 const out = "dist/zotero-science";
 fs.mkdirSync(out, { recursive: true });
 const external = [
@@ -11,8 +11,10 @@ const external = [
   "@codemirror/view",
   "@codemirror/state",
 ];
-function build(entry, outfile, platform = "node") {
-  esbuild.buildSync({
+function build(entry, outfile, platform = "node", footer = "") {
+  return esbuild.buildSync({
+    write: !!outfile,
+    footer: { js: footer },
     entryPoints: [entry],
     outfile,
     bundle: true,
@@ -24,24 +26,35 @@ function build(entry, outfile, platform = "node") {
     minify: true,
   });
 }
-build("src/main.ts", out + "/main.js");
-build("src/indexer.ts", out + "/indexer.cjs", "browser");
-build("src/word-worker.ts", out + "/word.js", "browser");
-build("test/api.ts", "dist/api.cjs");
-const assets = [
-  "manifest.json",
-  "LICENSE",
-  "NOTICES.md",
-  "resources/default.csl",
-  "resources/reference.docx",
-  "resources/ru.xml",
-  "resources/live.lua",
-  "node_modules/pandoc-wasm/src/pandoc.wasm",
-  "node_modules/sql.js/dist/sql-wasm.wasm",
-];
-for (let file of assets) {
-  fs.copyFileSync(file, out + "/" + path.basename(file));
+const embedded = {};
+for (const [name, entry] of Object.entries({
+  "indexer.cjs": "src/indexer.ts",
+  "word.js": "src/word-worker.ts",
+})) {
+  embedded[name] = build(entry, undefined, "browser").outputFiles[0].contents;
 }
+for (const name of ["default.csl", "reference.docx", "ru.xml", "live.lua"])
+  embedded[name] = fs.readFileSync("resources/" + name);
+embedded["pandoc.wasm"] = fs.readFileSync(
+  "node_modules/pandoc-wasm/src/pandoc.wasm",
+);
+embedded["sql-wasm.wasm"] = fs.readFileSync(
+  "node_modules/sql.js/dist/sql-wasm.wasm",
+);
+const payload = Object.fromEntries(
+  Object.entries(embedded).map(([name, bytes]) => [
+    name,
+    deflateRawSync(bytes, { level: 6 }).toString("base64"),
+  ]),
+);
+build("test/api.ts", "dist/api.cjs");
+const manifest = require("./manifest.json");
+if (
+  manifest.version !== require("./package.json").version ||
+  manifest.id !== "zotero-science"
+)
+  throw Error("Check plugin version and ID");
+fs.copyFileSync("manifest.json", out + "/manifest.json");
 const css = fs
   .readFileSync("node_modules/katex/dist/katex.min.css", "utf8")
   .replace(
@@ -85,16 +98,23 @@ for (const dir of [
           .split("*/")[0]) +
     "\n";
 }
-fs.writeFileSync(out + "/ThirdParty.txt", notices);
+const licenses = ["LICENSE", "NOTICES.md"]
+  .map((name) => fs.readFileSync(name, "utf8"))
+  .concat(notices)
+  .join("\n");
+fs.writeFileSync("dist/ThirdParty.txt", licenses);
+build(
+  "src/main.ts",
+  out + "/main.js",
+  "node",
+  "function scienceAssets(){return " +
+    JSON.stringify(payload) +
+    ";}\n/*!\n" +
+    licenses.replaceAll("*/", "* /") +
+    "\n*/",
+);
 const { zipSync } = require("fflate");
-const release = [
-  ...assets.map((f) => path.basename(f)),
-  "main.js",
-  "indexer.cjs",
-  "word.js",
-  "styles.css",
-  "ThirdParty.txt",
-];
+const release = ["manifest.json", "main.js", "styles.css"];
 fs.writeFileSync(
   "dist/zotero-science.zip",
   zipSync(

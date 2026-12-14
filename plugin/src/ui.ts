@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { globalOptions } from "./actions";
 import { StateField, type EditorState } from "@codemirror/state";
 import {
@@ -43,16 +44,16 @@ export class Picker extends SuggestModal<Choice> {
   constructor(public plugin: Science) {
     super(plugin.app);
     this.limit = 40;
-    this.setPlaceholder("Автор, название, DOI или коллекция");
+    this.setPlaceholder(t("query"));
     this.setInstructions([
-      { command: "Enter", purpose: "Открыть справа" },
-      { command: "Shift + Enter", purpose: "Вставить ссылку" },
+      { command: "Enter", purpose: t("openRight") },
+      { command: "Shift + Enter", purpose: t("insert") },
     ]);
     this.modalEl.addClass("zs-picker");
     const filters = this.modalEl.createDiv("zs-filters");
     this.inputEl.parentElement!.after(filters);
     this.trail = filters.createEl("button", {
-      text: "Коллекции",
+      text: t("collections"),
       cls: "zs-trail",
       attr: { "aria-expanded": "false" },
     });
@@ -62,7 +63,7 @@ export class Picker extends SuggestModal<Choice> {
     this.trail.onclick = () => this.toggleTree();
     const direct = filters.createEl("label", { cls: "zs-direct" });
     this.direct = direct.createEl("input", { type: "checkbox" });
-    direct.createSpan({ text: "С вложенными" });
+    direct.createSpan({ text: t("nested") });
     this.direct.checked = true;
     this.direct.onchange = () => {
       this.filterScope.direct = !this.direct.checked;
@@ -71,12 +72,12 @@ export class Picker extends SuggestModal<Choice> {
     const pager = filters.createDiv("zs-pager");
     this.previous = pager.createEl("button", {
       text: "‹",
-      attr: { "aria-label": "Предыдущие работы" },
+      attr: { "aria-label": t("previous") },
     });
     this.total = pager.createSpan({ attr: { "aria-live": "polite" } });
     this.next = pager.createEl("button", {
       text: "›",
-      attr: { "aria-label": "Следующие работы" },
+      attr: { "aria-label": t("next") },
     });
     this.previous.onclick = () => this.redraw(this.page - 1);
     this.next.onclick = () => this.redraw(this.page + 1);
@@ -123,13 +124,13 @@ export class Picker extends SuggestModal<Choice> {
         e.stopPropagation();
         this.filterScope = { library, path, direct: !this.direct.checked };
         this.trail.textContent =
-          [library, path].filter(Boolean).join(" / ") || "Коллекции";
+          [library, path].filter(Boolean).join(" / ") || t("collections");
         this.trail.title = this.trail.textContent;
         this.toggleTree();
         this.redraw(0);
       };
     };
-    row(this.tree, "", "", "Все библиотеки", this.plugin.catalog!.items.length);
+    row(this.tree, "", "", t("all"), this.plugin.catalog!.items.length);
     const add = (parent: HTMLElement, lib: string, node: Branch) => {
       if (!node.children.size) {
         row(parent, lib, node.path, node.name, node.count);
@@ -149,7 +150,7 @@ export class Picker extends SuggestModal<Choice> {
         group,
         lib,
         node.path,
-        node.path ? "Вся коллекция" : "Вся библиотека",
+        node.path ? t("collection") : t("library"),
         node.count,
       );
       for (const child of node.children.values()) add(group, lib, child);
@@ -178,15 +179,15 @@ export class Picker extends SuggestModal<Choice> {
         1 +
         "–" +
         Math.min(start + this.limit, list.length) +
-        " из " +
+        t("of") +
         list.length
-      : "Нет работ";
+      : t("empty");
     return list.slice(start, start + this.limit);
   }
 
   renderSuggestion({ item, files }: Choice, el: HTMLElement) {
     const buttons = el.createDiv("zs-pick");
-    const insert = buttons.createEl("button", { text: "Вставить ссылку" });
+    const insert = buttons.createEl("button", { text: t("insert") });
     insert.onmousedown = (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -217,7 +218,7 @@ export class Picker extends SuggestModal<Choice> {
           text: label,
           attr: {
             title: f.path.split(/[\\/]/).pop()!,
-            "aria-label": "Открыть " + label,
+            "aria-label": t("open") + label,
           },
         });
         open.onmousedown = insert.onmousedown;
@@ -238,7 +239,7 @@ export class Picker extends SuggestModal<Choice> {
       return void this.plugin.open(item, { attachment: file.key });
     const note = this.plugin.note();
     if (note) this.plugin.insert(note, item);
-    else new Notice("Сначала откройте заметку для редактирования");
+    else new Notice(t("firstEdit"));
   }
 }
 export class Suggest extends EditorSuggest<Item> {
@@ -282,7 +283,7 @@ export class Sources extends ItemView {
     super(leaf);
   }
   getDisplayText() {
-    return "Источники заметки";
+    return t("noteSources");
   }
   getViewType() {
     return PANEL;
@@ -299,25 +300,25 @@ export class Sources extends ItemView {
     el.addClass("zs-sources");
     const note = this.plugin.note();
     if (!note) {
-      el.setText("Откройте заметку");
+      el.setText(t("openNote"));
       return;
     }
     const text = note.editor.getValue(),
       list = parse(text);
     const { bibliography } = this.plugin.format(text, note.file);
     const keys = [...new Set(list.flatMap((c) => c.keys))];
-    el.createEl("h4", { text: "Источники · " + keys.length });
+    el.createEl("h4", { text: t("sourceCount") + keys.length });
     el.createDiv({
       cls: "zs-meta",
       text:
-        "Слов в тексте: " +
+        t("words") +
         (text
           .replace(/\]\([^)]+\)|\[@[^\]]+\]|^---[\s\S]*?\n---/g, "")
           .match(/[\p{L}\d-]+/gu)?.length || 0) +
-        " · Ссылок: " +
+        t("citations") +
         list.length,
     });
-    const copy = el.createEl("button", { text: "Скопировать список" });
+    const copy = el.createEl("button", { text: t("copy") });
     copy.onclick = () =>
       void navigator.clipboard.writeText([...bibliography.values()].join("\n"));
     for (const key of keys) {
@@ -326,7 +327,7 @@ export class Sources extends ItemView {
       row.createDiv({
         text: item
           ? bibliography.get(item.cite) || cslTitle(item)
-          : "Не найдено · " + key,
+          : t("missing") + key,
         cls: item ? "" : "zs-missing",
       });
       if (item && item.cite !== key)
@@ -343,10 +344,10 @@ export class Sources extends ItemView {
       )
         row.createDiv({
           cls: "zs-meta",
-          text: "Есть фрагмент без печатной страницы",
+          text: t("fragmentWarning"),
         });
       let i = 0;
-      row.createEl("button", { text: "Упоминания · " + cites.length }).onclick =
+      row.createEl("button", { text: t("mentions") + cites.length }).onclick =
         () => {
           const c = cites[i++ % cites.length];
           note.editor.setSelection(

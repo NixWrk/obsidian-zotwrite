@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 export type Attachment = {
   key: string;
   path: string;
@@ -89,7 +90,7 @@ export function versionLabels(item: Item) {
   );
 }
 export const cite = (key: string, page?: string) =>
-  "[@" + key + (page ? ", с. " + page : "") + "]";
+  "[@" + key + (page ? t("locator") + page : "") + "]";
 export function mdQuote(body: string) {
   return (
     body

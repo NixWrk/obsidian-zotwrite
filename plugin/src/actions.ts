@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import {
   Menu,
   Modal,
@@ -41,7 +42,7 @@ export class Actions {
     const p = this.p;
     p.addRibbonIcon(
       "list-ordered",
-      "Источники заметки",
+      t("noteSources"),
       () => void this.sources(),
     );
     p.registerEditorExtension(
@@ -70,43 +71,34 @@ export class Actions {
   }
   toolbar(root: HTMLElement) {
     const bar = root.createDiv("zs-actions");
-    button(bar, "library", "Найти статью", this.search);
-    button(bar, "list-ordered", "Источники", () => void this.sources());
+    button(bar, "library", t("find"), this.search);
+    button(bar, "list-ordered", t("sources"), () => void this.sources());
     button(bar, "file-output", "Word", (e) => this.word(e));
-    button(bar, "list-checks", "Проверить источники", () => this.check(), true);
+    button(bar, "list-checks", t("check"), () => this.check(), true);
     button(
       bar,
       "sliders-horizontal",
-      "Оформление и настройки",
+      t("settings"),
       () => new Preferences(this.p).open(),
       true,
     );
-    button(
-      bar,
-      "refresh-cw",
-      "Обновление и синхронизация",
-      (e) => this.syncMenu(e),
-      true,
-    );
+    button(bar, "refresh-cw", t("syncMenu"), (e) => this.syncMenu(e), true);
   }
   syncMenu(event: MouseEvent) {
     const menu = new Menu();
     menu.addItem((i) =>
       i
-        .setTitle("Перечитать локальные библиотеки и стили")
+        .setTitle(t("reloadLocal"))
         .setIcon("refresh-cw")
         .onClick(() => this.reload()),
     );
     menu.addItem((i) =>
       i
-        .setTitle("Открыть Zotero для синхронизации")
+        .setTitle(t("openZotero"))
         .setIcon("cloud")
         .onClick(() => {
           window.open("zotero://select");
-          new Notice(
-            "В Zotero проверьте профиль и нажмите кнопку синхронизации. Плагин проверяет локальные изменения каждую минуту.",
-            9000,
-          );
+          new Notice(t("syncHint"), 9000);
         }),
     );
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
@@ -115,10 +107,10 @@ export class Actions {
   async reload() {
     const p = this.p;
     if (p.scanning) {
-      new Notice("Обновление уже выполняется");
+      new Notice(t("refreshBusy"));
       return;
     }
-    const notice = new Notice("Обновляю стили и каталог Zotero…", 0);
+    const notice = new Notice(t("refreshing"), 0);
     try {
       await p.styles.discover();
       await p.resources();
@@ -134,9 +126,9 @@ export class Actions {
   word(event: MouseEvent) {
     const menu = new Menu();
     for (const [id, title, icon] of [
-      ["editing", "Редактировать · живые ссылки Zotero", "file-pen-line"],
-      ["delivery", "Передать · кликабельные ссылки", "send"],
-      ["local", "Для себя · пути к файлам на ПК", "folder-open"],
+      ["editing", t("editProfile"), "file-pen-line"],
+      ["delivery", t("shareProfile"), "send"],
+      ["local", t("localProfile"), "folder-open"],
     ] as const)
       menu.addItem((i) =>
         i
@@ -146,7 +138,7 @@ export class Actions {
       );
     menu.addSeparator().addItem((i) =>
       i
-        .setTitle("Оформление и шаблон Word")
+        .setTitle(t("wordStyle"))
         .setIcon("sliders-horizontal")
         .onClick(() => new Preferences(this.p).open()),
     );
@@ -171,30 +163,22 @@ export function globalOptions(root: HTMLElement, p: Science) {
         }),
       );
   };
-  toggle(
-    "Панель в редакторе",
-    "toolbar",
-    "Поиск, источники, Word и настройки над текстом.",
-  );
-  toggle(
-    "Запускать Zotero свёрнутым",
-    "start",
-    "Уже открытое окно остаётся без изменений.",
-  );
+  toggle(t("toolbar"), "toolbar", t("toolbarHint"));
+  toggle(t("autoStart"), "start", t("autoStartHint"));
   for (const [key, name] of [
-    ["csl", "Стиль цитирования"],
-    ["template", "Шаблон Word"],
-    ["before", "Титульный лист"],
-    ["after", "Приложение"],
+    ["csl", t("style")],
+    ["template", t("template")],
+    ["before", t("cover")],
+    ["after", t("appendix")],
   ] as const) {
     new Setting(root).setName(name).addDropdown((d) => {
       d.addOption(
         "",
         key === "csl"
-          ? baseLabel
+          ? baseLabel()
           : key === "template"
-            ? "Базовый"
-            : "Без файла",
+            ? t("defaultChoice")
+            : t("none"),
       );
       if (key === "csl") {
         for (const [val, label] of p.styles.choices())
@@ -218,13 +202,10 @@ export function globalOptions(root: HTMLElement, p: Science) {
     });
   }
   new Setting(root)
-    .setName("Локальный каталог Zotero")
-    .setDesc(
-      p.statusEl.getText() +
-        " · проверка каждую минуту. Облачная синхронизация выполняется в самом Zotero для открытого профиля.",
-    )
+    .setName(t("catalog"))
+    .setDesc(p.statusEl.getText() + t("catalogHint"))
     .addButton((b) =>
-      b.setButtonText("Обновить").onClick(() => p.actions.reload()),
+      b.setButtonText(t("refresh")).onClick(() => p.actions.reload()),
     );
 }
 export class Preferences extends Modal {
@@ -242,11 +223,11 @@ export class Preferences extends Modal {
       file = this.file;
     root.empty();
     root.addClass("zs-settings");
-    this.setTitle("Оформление и настройки");
+    this.setTitle(t("settings"));
     const tabs = root.createDiv("zs-tabs");
     for (const [value, title] of [
-      [false, "Эта заметка"],
-      [true, "Общие"],
+      [false, t("thisNote")],
+      [true, t("vault")],
     ] as const) {
       const tab = tabs.createEl("button", {
         text: title,
@@ -259,7 +240,7 @@ export class Preferences extends Modal {
       globalOptions(root, p);
       new Setting(root).addButton((b) =>
         b
-          .setButtonText("Готово")
+          .setButtonText(t("done"))
           .setCta()
           .onClick(() => this.close()),
       );
@@ -269,20 +250,20 @@ export class Preferences extends Modal {
     const meta = this.app.metadataCache.getFileCache(file)?.frontmatter || {};
     const choices = p.styles.choices();
     for (const [key, title, base] of [
-      ["csl", "Стиль цитирования", p.settings.csl],
-      ["reference-doc", "Шаблон Word", p.settings.template],
+      ["csl", t("style"), p.settings.csl],
+      ["reference-doc", t("template"), p.settings.template],
     ] as const) {
       const style = key === "csl";
       const inherited = style
         ? choices.get(base || baseStyle) || base
-        : base || "Базовый";
+        : base || t("defaultChoice");
       const field = new Setting(root).setName(title);
       if (meta[key] !== undefined && typeof meta[key] !== "string") {
-        field.setDesc("Сложное значение задано в свойствах заметки.");
+        field.setDesc(t("complex"));
         continue;
       }
       field.addDropdown((d) => {
-        d.addOption("", "Общие · " + inherited);
+        d.addOption("", t("inherit") + inherited);
         if (style) {
           for (const [val, label] of choices) d.addOption(val, label);
         } else
@@ -294,7 +275,7 @@ export class Preferences extends Modal {
           meta[key] &&
           !Array.from(d.selectEl.options).some((o) => o.value === meta[key])
         )
-          d.addOption(meta[key], "Недоступно · " + meta[key]);
+          d.addOption(meta[key], t("unavailable") + meta[key]);
         d.setValue(meta[key] || "");
         d.onChange(async (val) => {
           d.setDisabled(true);
@@ -318,15 +299,15 @@ export class Preferences extends Modal {
     }
     root.createEl("p", {
       cls: "zs-meta",
-      text: "Изменения сохраняются в свойствах заметки. Выберите «Общие», чтобы снова использовать настройки хранилища.",
+      text: t("propertiesHint"),
     });
     root.createEl("p", {
       cls: "zs-meta",
-      text: "Для живых ссылок в Word нужен тот же стиль в Zotero. В Word нажмите Zotero → Refresh.",
+      text: t("liveHint"),
     });
     new Setting(root).addButton((b) =>
       b
-        .setButtonText("Готово")
+        .setButtonText(t("done"))
         .setCta()
         .onClick(() => this.close()),
     );

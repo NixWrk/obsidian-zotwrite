@@ -24,7 +24,7 @@ const items = api.bind([item]),
   style = fs.readFileSync("resources/default.csl", "utf8");
 const src =
   "> Example $a^2$.\n\n[@example, с. 127] · [PDF](obsidian://science-fragment?vault=Demo&item=BOOK&attachment=PDF&page=5)" +
-  api.refsBlock;
+  api.refsBlock();
 test("CSL rendered, code and metadata ignored", () => {
   const cites = api.parse("---\ntitle: [@bad]\n---\n\x60[@bad]\x60\n" + src);
   assert.equal(cites.length, 1);

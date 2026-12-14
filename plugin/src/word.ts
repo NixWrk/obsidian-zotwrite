@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { parse } from "./citations";
 import type { Item } from "./model";
 import { pathToFileURL } from "node:url";
@@ -10,12 +11,10 @@ export function wordInput(
   const cites = parse(markdown),
     keys = [...new Set(cites.flatMap((c) => c.keys))];
   const missing = keys.filter((k) => !items.has(k));
-  if (missing.length) throw Error("Проверьте ключи: " + missing.join(", "));
+  if (missing.length) throw Error(t("keys") + missing.join(", "));
   const records = keys.map((k) => items.get(k)!);
   if (profile === "editing" && (records.some((a) => !a.uri) || !keys.length))
-    throw Error(
-      "Для полей Word нужны записи из Zotero с идентификатором пользователя.",
-    );
+    throw Error(t("wordFields"));
   const byItem = new Map([...items.values()].map((a) => [a.key, a]));
   let text = markdown;
   for (const c of cites.reverse()) {
@@ -94,9 +93,7 @@ export function wordInput(
       },
     );
   } else if (/file:\/\/|(?:\]\(|src=")[a-z]:[\\/]/i.test(text))
-    throw Error(
-      "В тексте остались локальные пути. Уберите их перед передачей.",
-    );
+    throw Error(t("paths"));
   const unique = [...new Map(records.map((a) => [a.cite, a])).values()];
   return {
     text,

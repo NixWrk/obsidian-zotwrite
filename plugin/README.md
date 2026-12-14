@@ -1,82 +1,96 @@
-# Zotero Science для Obsidian
+# Zotero Science for Obsidian
 
-Самостоятельный плагин 0.3.0 для Obsidian Desktop под Windows. В одной заметке можно читать вложения Zotero справа, переносить цитаты с формулами, проверять источники и получать DOCX. Тестовая версия. Для чтения, каталога и экспорта достаточно Obsidian 1.15.1 с современным Electron и локальной библиотеки Zotero. Внутри пакета уже есть Pandoc WASM.
+**English** · [Русский](README.ru.md) · [Download zotero-science.zip](https://github.com/NixWrk/Obsidian_Zotero_Science/releases/latest/download/zotero-science.zip)
 
-## Установка
+Read PDFs and HTML articles next to your notes, quote a passage with its source and export the draft to Word. Version 0.4.0 targets Windows with Obsidian Desktop 1.15.1 or later and a local Zotero library. The standalone plugin includes Pandoc WASM and SQLite. No Python, system Pandoc or additional Obsidian plugins are required.
 
-1. Распакуйте `dist/zotero-science.zip` в папку `.obsidian/plugins` отдельного тестового хранилища. Проверьте путь `.obsidian/plugins/zotero-science/main.js`. Сохраните все файлы пакета рядом с ним.
-2. В Obsidian включите **Zotero Science**. Дождитесь количества библиотек в строке состояния. Если Zotero закрыт, плагин пытается запустить его свёрнутым. Это отключается в настройках.
-3. Над текстом заметки нажмите **Найти статью**. Если помните папку, нажмите **Коллекции**, раскройте библиотеку и выберите нужную ветку. Выберите «Вся коллекция» для родительской папки. Флажок «С вложенными» включает дочерние папки. Работы отсортированы по названию, стрелки листают выдачу по 40 записей. Поиск по автору, словам из названия и DOI работает внутри выбранной ветки. В строке каждой работы есть кнопки **PDF**, **HTML RU**, **HTML EN** для доступных версий и **Вставить ссылку** для пересказа.
-4. Статья открывается справа. Выделите текст, нажмите **Вставить цитату** или перетащите выделение в нужное место. В заметке остаются текст, формулы, ключ Pandoc и переход к исходному фрагменту. Если номер журнальной страницы подтверждён, он добавится в цитирование. Кнопки над статьёй переключают вложения.
-5. Нажмите оформленную ссылку или запись в списке литературы. В режиме Live Preview и при чтении справа откроется PDF, при его отсутствии — доступный HTML. Для групповой ссылки появится меню выбора. При отсутствии локальных вложений откроется карточка с DOI, если он задан. Нажмите **Источники** для проверки упоминаний и перехода к публикациям. Кнопка с галочками показывает проблемы с ключами и страницами. В режиме Live Preview и при чтении в конце заметки появляется список литературы. При редактировании ключа или блока списка видна исходная разметка.
-6. Нажмите **Word** и выберите нужный профиль. В узком окне часть подписей заменяют значки с подсказками. Панель можно скрыть в общих настройках. Поиск и источники остаются на левой ленте.
+## Installation and updates
 
-Клавиатура работает параллельно. **Ctrl+Shift+J** открывает поиск, **Enter** открывает вложение, **Shift+Enter** вставляет ссылку. Для поиска из текста наберите @ и два символа. Поддерживаются Ctrl+C и Ctrl+V в том же окне. Через Ctrl+P доступны команды Zotero Science.
+1. Open Zotero once and make sure the library and attachments you need are available locally.
+2. Download **zotero-science.zip** from [Releases](https://github.com/NixWrk/Obsidian_Zotero_Science/releases). Close Obsidian and extract it into `.obsidian/plugins/` inside your vault. The resulting directory should look like this.
 
-## Настройки и обновление
+```text
+.obsidian/plugins/zotero-science/
+  manifest.json
+  main.js
+  styles.css
+```
 
-Нажмите значок ползунков **Оформление и настройки**. Вкладка **Общие** задаёт стиль цитирования, шаблон Word, титульный лист, приложение и запуск Zotero. Вкладка **Эта заметка** задаёт стиль и шаблон только для открытой заметки. Пункт «Общие» в выпадающем списке снимает переопределение. Изменения хранятся в свойствах Markdown. Общие настройки также доступны на странице плагина в Obsidian.
+3. Open Obsidian and enable **Zotero Science** under **Settings → Community plugins**. The status bar shows the library and item counts when indexing finishes. By default the plugin attempts to start Zotero minimized. You can turn this off in settings.
 
-Выбор включает встроенный ГОСТ, самостоятельные стили из зарегистрированных профилей Zotero и CSL из хранилища. Например, `csl: "zotero:ieee"` требует соответствующего установленного стиля, `csl: "builtin:gost"` выбирает встроенный. Для переноса на другой компьютер можно положить CSL в хранилище и выбрать его по пути. Кнопка с круговыми стрелками открывает меню. «Перечитать локальные библиотеки и стили» обновляет данные на компьютере. «Открыть Zotero для синхронизации» выводит приложение, где можно выбрать нужный профиль и запустить синхронизацию вручную. Плагин проверяет локальный каталог раз в минуту. Обмен с сервером выполняет сам Zotero в запущенном профиле. Синхронизация двусторонняя, вложения могут загружаться отдельно. См. [справку Zotero](https://www.zotero.org/support/sync). Смена стиля обновляет цитаты, список и панель источников. Ранее экспортированный DOCX остаётся отдельным документом.
+For a manual update, replace the three files with Obsidian closed. Keep `data.json` for settings and citation key history. Older standalone builds may have extra files. Version 0.4.0 reads its own bundled resources. The repository’s `Start.cmd` is only for the [legacy ZotLit prototype](../PROTOTYPE.ru.md).
 
-Плагин может работать без Python, ZotLit, Pandoc GUI, Better BibTeX и системного Pandoc. Прежний прототип в корне репозитория сохранён для сравнения. Его Start.cmd запускает отдельную старую сборку.
+## Language
 
-## Word
+The plugin reads the Obsidian language when it loads. Russian locales use Russian. English and other locales use English. To change it, select a language in **Settings → General → Language** and restart Obsidian. Commands, buttons, dialogs, tooltips and notices follow this setting. New bibliography headings use **References** or **Список литературы**. Existing notes are left intact. The UI language does not switch your CSL style or change the Russian document locale used for GOST and Word.
 
-Команды экспорта создают новый файл в `Science Exports`. Предыдущие версии остаются на диске.
+## Write and cite
 
-| Команда | Результат |
+- Open a Markdown note and click **Find article** or press **Ctrl+Shift+J**. Search by author, title or DOI, or choose **Collections** to browse the library tree. **Entire collection** selects the parent. **Include subcollections** controls whether the results include its children. The arrows move through 40 items at a time.
+- Click **PDF**, **HTML RU** or **HTML EN** to open an attachment on the right. **Enter** opens the default attachment. Use **Insert citation** or **Shift+Enter** to cite a work without quoting. Typing `@` followed by two characters also starts a search.
+- Select a passage and click **Insert quote** or drag the handle into your note. The plugin inserts the quotation, a Pandoc key such as `[@smith2025, p. 102]` and a link to the passage. When available, formulas retain their TeX source. Copy and paste also work in the same window.
+- In Live Preview or Reading view, click a formatted citation or bibliography entry to reopen its PDF or HTML. Grouped citations let you pick a source. If no local file is available, the item card can open its DOI. Editing the citation reveals its Markdown.
+- Use **Sources** to inspect mentions or copy the bibliography. **Check sources** reports missing keys and page numbers. You can hide the editor toolbar and use the ribbon or command palette instead.
+
+## Settings and sync
+
+Click the sliders for **This note** and **Vault defaults**. Choose a CSL style from Zotero, your vault or the bundled numeric GOST R 7.0.5–2008 style. A note can override the style and Word template. Choose **Vault defaults** to inherit them again. Style changes update the preview, bibliography and source panel. Export a new copy to update a previously generated DOCX.
+
+**Refresh and sync → Reload local libraries and styles** rescans local data. The plugin also checks for changes every minute. **Open Zotero to sync** brings up Zotero so you can check the active profile and run sync. Zotero manages [cloud sync](https://www.zotero.org/support/sync) and attachment downloads. The plugin reads local databases and never writes to them.
+
+## Word export
+
+Each export creates a new file under `Science Exports`.
+
+| Word menu | Use |
 | --- | --- |
-| Word · Передача | Оформленная библиография, внутренние гиперссылки. Для возврата к статье через obsidian:// нужна та же локальная библиотека. |
-| Word · Локальные файлы | Содержит абсолютные пути к файлам. Открытие страницы PDF или якоря HTML зависит от программы просмотра. |
-| Word · Поля Zotero | Поля ADDIN ZOTERO_ITEM и ZOTERO_BIBL. Выполните Zotero → Refresh в Word. Для изменения страницы используйте Zotero → Add/Edit Citation. Требуются надстройка Word, доступ к соответствующей библиотеке и стиль в Zotero. Если нужного стиля нет, Zotero может запросить установку. |
+| Edit · live Zotero citations | Produces Zotero citation and bibliography fields. In Word, run **Zotero → Refresh**. Use **Add/Edit Citation** to change a locator. Requires the Zotero Word add-in, library access and a matching style. |
+| Share · clickable links | Produces a formatted bibliography and internal hyperlinks. Links back into Obsidian require access to the same vault and library. |
+| Personal copy · local file paths | Includes absolute paths on your computer. Keep this copy private. The viewer controls jumps to PDF pages and HTML anchors. |
 
-Базовый стиль — ГОСТ Р 7.0.5–2008 с числовыми ссылками. В настройках можно выбрать собственный CSL, эталонный DOCX, титульный лист и приложение из хранилища. Свойства заметки для экспорта имеют приоритет. Например, для конкретного журнала можно заполнить их так.
+For a journal, add the files to your vault and set note properties like these.
 
 ```yaml
 ---
-csl: "Журнал/стиль.csl"
-reference-doc: "Журнал/образец.docx"
-docx-before: "Журнал/титульный лист.docx"
+csl: "Journal/style.csl"
+reference-doc: "Journal/template.docx"
+docx-before: "Journal/cover.docx"
 docx-after:
-  - "Журнал/приложение.docx"
+  - "Journal/appendix.docx"
 ---
 ```
 
-Свойство csl используется при отображении и экспорте. Файлы из примера нужно добавить в хранилище. Многоязычные стили с несколькими layout могут быть несовместимы с citeproc. Проверяйте вид ссылок перед сдачей.
+You can also use `builtin:gost` or an installed Zotero style such as `zotero:ieee`. Check the formatting before submission, especially with multilingual CSL layouts.
 
-## Проверка перевода и страниц
+## Matching translated passages
 
-В русской версии статья может содержать дополнительные подписи и отдельные блоки формул. Плагин сверяет последовательность длинных абзацев вокруг общих ориентиров, затем ищет оригинал в текстовом слое PDF. При разрывах текста дополнительно проверяются короткие участки по всему абзацу. Если колонки идут в обратном порядке, подсвечивается более длинный подтверждённый фрагмент.
+For Russian HTML, the plugin looks for the original HTML on the same Zotero item. It compares nearby paragraphs, numbers, references and formulas, then searches the PDF text layer. A paragraph link may span two PDF pages. A physical page in the viewer can differ from a journal page. If the publication number cannot be confirmed, only the PDF link is kept. Ambiguous matches can leave only the HTML link.
 
-Номер листа в просмотрщике начинается с первого листа файла. У журнальной страницы другое назначение. При отсутствии диапазона в Zotero плагин проверяет последовательность номеров по колонтитулам, включая электронные страницы и составные номера. Если найден только лист, переход в PDF сохраняется. Номер из препринта bioRxiv или medRxiv с повторяющейся отметкой не переносится в журнальную ссылку.
-
-| Выборка | Версия | Абзац оригинала | Переход в PDF | Номер страницы |
+| Local sample | Version | Original paragraph | PDF link | Citation page |
 | --- | --- | ---: | ---: | ---: |
-| 40 статей, 120 абзацев | 0.2.0 | 88 | 70 | 36 |
-| Те же статьи | 0.3.0 | 106 | 99 | 69 |
-| Ещё 20 статей, 60 абзацев | 0.2.0 | 51 | 32 | 7 |
-| Те же дополнительные статьи | 0.3.0 | 54 | 40 | 19 |
+| 40 articles, 120 passages | 0.2.0 | 88 | 70 | 36 |
+| Same sample | 0.3.0 | 106 | 99 | 69 |
+| 20 additional articles, 60 passages | 0.2.0 | 51 | 32 | 7 |
+| Same additional sample | 0.3.0 | 54 | 40 | 19 |
 
-Выборка локальная. В каждой группе половина статей с меткой EN у оригинала, остальные без неё. Для каждой работы выбраны три абзаца с более чем 140 кириллическими буквами на четверти, середине и трёх четвертях списка. Сравнивались первые подходящие вложения размером до 5 МБ и PDF до 30 листов. Таблица отражает количество найденных совпадений. Правильность каждого соответствия вручную не размечалась. При нескольких противоречивых версиях в реальном хранилище автоматическая привязка может быть пропущена.
+These historical counts measure coverage. Individual matches were not manually verified. The samples used three long Russian paragraphs per paper, short PDFs up to 30 pages and attachments up to 5 MB. Check the highlighted passage before citing it.
 
-## Ограничения 0.3
+## Limitations and privacy
 
-- Автоматический каталог использует зарегистрированные профили Windows, читает файлы SQLite и WAL в память, следит за изменениями раз в минуту. Данные в Zotero не записываются. История ключей и папка основного профиля хранятся в локальном data.json. Не публикуйте его, свои заметки или локальные экспорты.
-- HTML отображается в режиме чтения. Сценарии, внешние изображения и стили сайта отключены. Поддерживаются встроенные изображения, таблицы и формулы с исходным TeX. Если TeX недоступен, извлечение из PDF ограничено поиском подходящего абзаца в HTML. OCR отсутствует.
-- Поиск по PDF требует текстового слоя. Для выделения внутри PDF используется одна страница. Индекс строится при обращении и остаётся в памяти на время работы. Поиск проверяет уникальность совпадения, включая границу двух листов. Номер печатной страницы определяется по меткам, диапазону статьи и колонтитулам. Если подтверждения нет, сохраняется только лист PDF. Очень короткие и повторяющиеся фрагменты могут остаться без перехода.
-- Для перевода плагин ищет оригинальный HTML среди вложений той же работы, в том числе без метки EN. Он сверяет ссылки, формулы, числа и соседние абзацы, затем проверяет текст оригинала в PDF. Метка «абзац» означает совпадение на уровне абзаца, включая возможный переход на соседний лист. Это эвристика, проверьте переход перед публикацией. При неоднозначности сохраняется ссылка на HTML. Без оригинального HTML возможен прямой поиск совпадающего текста в PDF. Для старых HTML-ссылок ZotLit после изменения разметки открывается файл без старой подсветки.
-- Поддерживается базовый синтаксис ссылок в квадратных скобках с ключами и страницами. Полная совместимость со всеми конструкциями Pandoc, надстройкой Word и специальными требованиями журналов не проверена. Ключи из внешних библиографий без локального Zotero, импорт аннотаций и работа на телефоне в этот выпуск не входят.
-- Закройте тестовое окно перед заменой плагина. Не включайте одновременно несколько обработчиков ссылок ZotLit в одном хранилище.
+- Desktop Windows only. Registered Zotero profiles are detected locally. Keep `data.json` private. It contains key history and the primary profile path.
+- The HTML reader disables scripts, external images and site styles. It supports embedded images, tables and TeX formulas. There is no OCR. PDF search requires a text layer and direct selections are limited to one page.
+- Basic Pandoc keys and page locators are supported. Mobile, external bibliography-only workflows and Zotero annotation import are outside this release. Avoid enabling multiple handlers for legacy ZotLit links in the same vault.
 
-## Сборка
+## Development
 
-Для разработки используйте Node.js 22.18+ и npm. Из папки plugin выполните
+From `plugin/` with Node.js 22.18+ and npm, run
 
-```powershell
+```sh
 npm ci --ignore-scripts --legacy-peer-deps
 npm run check
 npm test
 ```
 
-Сборка создаёт папку `dist/zotero-science` и ZIP с явным списком файлов. Испытания используют вымышленные материалы и локальный WASM, включая объединение DOCX. Сторонний код объединения из Pandoc GUI 3.2.0 проверяется с собственными настройками TypeScript. См. [лицензии и авторство](NOTICES.md), [лицензию модуля DOCX](src/vendor/LICENSE) и [план разработки](../ROADMAP.md).
+The build produces `dist/zotero-science/` and `dist/zotero-science.zip`. Tests cover language selection, packaged resources, citations, article matching and local Word export. To release, update the plugin and package versions and `RELEASE.md`, then push a numeric tag matching `manifest.json`. The [release workflow](../.github/workflows/release.yml) checks and publishes the three files, ZIP, checksums and credits.
+
+[Third-party notices](NOTICES.md) · [DOCX merger license](src/vendor/LICENSE) · [Roadmap](../ROADMAP.md)

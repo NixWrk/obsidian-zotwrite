@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { loadPdfJs } from "obsidian";
 import { promises as fs } from "node:fs";
 import { pageText, type Index } from "./match";
@@ -32,7 +33,7 @@ export class IndexCache {
       const pages: Index["pages"] = [],
         labels = await pdf.getPageLabels();
       for (let i = 1; i <= pdf.numPages; i++) {
-        if (this.closed) throw Error("Чтение остановлено");
+        if (this.closed) throw Error(t("readStopped"));
         const page = await pdf.getPage(i);
         const data = await page.getTextContent({ disableNormalization: true });
         pages.push({

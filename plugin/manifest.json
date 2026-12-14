@@ -1,9 +1,9 @@
 {
   "id": "zotero-science",
   "name": "Zotero Science",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "minAppVersion": "1.15.1",
   "author": "Obsidian Zotero Science",
-  "description": "Поиск по библиотекам Zotero, чтение PDF и HTML, цитирование с формулами и экспорт Word.",
+  "description": "Browse local Zotero collections, read PDFs and HTML, cite passages and export to Word with live Zotero fields or clickable links. Windows desktop.",
   "isDesktopOnly": true
 }

@@ -1,59 +1,29 @@
-# Obsidian Zotero Science
+# Zotero Science for Obsidian
 
-## Самостоятельный плагин 0.3.0
+[Download the plugin · Скачать плагин](https://github.com/NixWrk/Obsidian_Zotero_Science/releases/latest/download/zotero-science.zip) · [English guide](plugin/README.md) · [Инструкция на русском](plugin/README.ru.md) · [Releases](https://github.com/NixWrk/Obsidian_Zotero_Science/releases)
 
-[Установка, использование и сборка](plugin/README.md) · [План](ROADMAP.md)
+## English
 
-В заметке нажмите **Найти статью** или **Ctrl+Shift+J**, откройте PDF или HTML и перенесите выделение в текст. Кнопка **Коллекции** позволяет выбрать папку без ввода названия. Нажатие на оформленную ссылку открывает источник справа. Кнопка с ползунками открывает настройки хранилища и текущей заметки. Меню **Word** экспортирует через встроенный Pandoc WASM, включая профиль с живыми ссылками Zotero. Системный Pandoc, Python и отдельные плагины для новой сборки не требуются.
+Browse Zotero collections, read a PDF or HTML article beside your note, and drag a passage into your draft. Zotero Science adds a Pandoc citation and a link back to the passage. Click a formatted citation to reopen its source. Export to Word with live Zotero fields or clickable citations.
 
-## Предыдущая тестовая сборка на базе ZotLit
+1. Use **Windows**, **Obsidian Desktop 1.15.1+** and a local **Zotero** library.
+2. Extract **zotero-science.zip** into your vault’s `.obsidian/plugins/` folder. Enable **Zotero Science** in **Settings → Community plugins**.
+3. Open a note and choose **Find article → Collections** or press **Ctrl+Shift+J**. Select text and click **Insert quote**. Open **Word** to export.
 
-Прототип для Windows, который добавляет в ZotLit поиск по нескольким библиотекам Zotero, чтение PDF и HTML справа и перенос выделенного текста в заметку. В Markdown остаётся ключ Pandoc, в режиме чтения видны оформленные ссылки и список литературы по ГОСТ Р 7.0.5–2008.
+The interface follows Obsidian’s language. Russian and English are available, with English as the fallback. The citation style is independent. Pandoc, SQLite, a numeric GOST style and a Word template are included.
 
-## Первый запуск
+## Русский
 
-1. Установите Python 3.11+ с командой `python`, Pandoc 3.6+, актуальный настольный Obsidian 1.15.1+ и Zotero с локальной библиотекой и полем citationKey. Откройте Zotero хотя бы один раз. Для Obsidian используйте свежий установщик с современным Electron.
-2. Скачайте репозиторий в отдельную локальную папку и запустите **Start.cmd**. Первый запуск требует доступа к GitHub и npm. Сборка проверяет SHA-256 зависимостей, создаёт хранилище `runtime/Science` и отдельный профиль Obsidian. Если Obsidian запросит доверие, проверьте путь к Science и разрешите плагины в этом хранилище.
-3. Откройте заметку **Start** или создайте новую. Нажмите **Ctrl+Shift+J**, введите автора, название или DOI. Можно выбрать библиотеку и коллекцию, добавить к запросу слово `pdf` или `html`.
+Открывайте коллекции Zotero и читайте PDF или HTML справа от заметки. Перетащите выделение в текст. Плагин добавит ключ Pandoc и ссылку на фрагмент. Нажмите на оформленную ссылку, чтобы вернуться к статье. Для Word можно выбрать живые поля Zotero или кликабельные ссылки.
 
-**Enter** открывает вложение справа. Выделите текст и за ручку **«Перетащить цитату»** перенесите его в заметку. **Shift+Enter** вставляет только ссылку на работу. В режиме чтения (**Ctrl+E**) проверьте библиографию. Ссылка «Фрагмент» возвращает к выделению.
+1. Понадобятся **Windows**, **Obsidian Desktop 1.15.1+** и локальная библиотека **Zotero**.
+2. Распакуйте **zotero-science.zip** в `.obsidian/plugins/` своего хранилища. Включите **Zotero Science** в разделе **Настройки → Сторонние плагины**.
+3. В заметке нажмите **Найти статью → Коллекции** или **Ctrl+Shift+J**. Выделите текст и нажмите **Вставить цитату**. Для экспорта откройте меню **Word**.
 
-Номер `[10]` внутри цитаты относится к списку литературы исходной статьи. Если найдена однозначная запись, цифра ведёт к ней в том же вложении. Иначе скобки экранируются, чтобы Obsidian не воспринял номер как ссылку Markdown. У такой записи нет отдельного номера в библиографии заметки.
+При русском интерфейсе Obsidian плагин работает на русском, при остальных языках — на английском. Стиль цитирования выбирается отдельно. Pandoc, SQLite, числовой стиль ГОСТ и шаблон Word уже внутри.
 
-## Экспорт
+---
 
-В палитре команд выберите экспорт Pandoc GUI. Результаты сохраняются в `_Trial/Exports` внутри Science.
+[Source / Исходный код](plugin/) · [License / Лицензия](plugin/LICENSE) · [Credits / Авторство](plugin/NOTICES.md) · [План](ROADMAP.md)
 
-| Профиль | Что получит читатель |
-| --- | --- |
-| Word — передача с гиперссылками | Ссылки на библиографию работают внутри DOCX. Для перехода к исходным фрагментам по obsidian:// нужна та же локальная среда. |
-| Word — локальные файлы | Ссылки на фрагменты ведут к локальным файлам. DOCX содержит пути на вашем ПК. Поддержка номера страницы или якоря зависит от программы просмотра. |
-
-Оба варианта используют citeproc. Чтобы обновить библиографию, повторите экспорт из Markdown. Полей Zotero для редактирования в Word в этих профилях нет. Оформление задают стили в `resources/reference-scientific-base.docx` и файл CSL. Для другого журнала можно указать свой `csl` в свойствах заметки для Pandoc и соответствующий стиль `zotlit-csl` для ZotLit.
-
-## Локальные данные и ограничения
-
-- При запуске читаются зарегистрированные профили из `%APPDATA%/Zotero/Zotero/profiles.ini`, личные и групповые библиотеки, вложенные коллекции. Если Zotero закрыт, запускатель пытается открыть его свёрнутым. Уже запущенный Zotero не переключается. После изменений в библиотеке закройте тестовое окно и повторно запустите Start.cmd.
-- Индексатор открывает базы только для чтения. При блокировке он временно копирует базу и WAL для проверки согласованности. В `runtime/Science-setup` остаются локальный индекс, пути к файлам и журнал запуска. В хранилище сохраняются заметки и метаданные процитированных работ. Не публикуйте и не синхронизируйте каталог `runtime`.
-- PDF требует текстового слоя и выделения в пределах страницы. Поиск нумерованного списка проверяет последние 30 страниц. HTML открывается из локального снимка в текстовом представлении без скриптов и внешних ресурсов. Изменение снимка или перевёрстка могут нарушить привязку.
-- Это отдельная сборка с ZotLit и Pandoc GUI. Импорт аннотаций через Zotero Integration сюда не включён. Установщики Obsidian, Electron, Zotero и Pandoc в репозитории отсутствуют. Для нестандартных путей поддерживаются переменные `OBSIDIAN_EXE`, `ZOTERO_EXE`, `PANDOC_EXE` с полным путём к программе.
-- Прототип проверялся в отдельной среде Obsidian 1.15.1 с Electron 43.3.0. В обычной установке обработка obsidian:// может зависеть от уже запущенного экземпляра. Проверьте, что открыто именно Science. Журнал ошибок находится в `runtime/Science-setup/launch.log`.
-
-## Сборка и проверки
-
-```powershell
-python setup_trial.py
-python setup_trial.py --offline
-node --test tests.cjs
-python test_word.py
-```
-
-Первая команда подготавливает хранилище без запуска приложений. Вторая повторяет сборку из заполненного кеша. Повторная установка обновляет файлы плагинов, список включённых плагинов, профиль запуска, ресурсы и настройки Pandoc GUI. Пользовательские заметки сохраняются. Закройте тестовое окно перед пересборкой. Обновление ZotLit через каталог Obsidian заменит модифицированную версию.
-
-Тесты на Node.js 22+ проверяют разметку цитат. Тест Word запускает установленный Pandoc на вымышленных данных и проверяет ссылки в структуре двух DOCX. Приложение Word для него не требуется.
-
-## Происхождение и лицензии
-
-Код прототипа распространяется по [AGPLv3](LICENSE). Скрипт сборки изменяет локальную копию [ZotLit 2.2.4](https://github.com/aidenlx/zotlit/tree/2.2.4) и добавляет обработчики из трёх файлов CJS. Изменения касаются поиска, чтения, вставки цитат, библиографии и загрузки движка. Исходные пакеты [Pandoc GUI 3.1.0](https://github.com/pan4ratte/obsidian-pandoc-gui/releases/tag/3.1.0) и [pandoc-wasm 1.1.0](https://www.npmjs.com/package/pandoc-wasm/v/1.1.0) скачиваются отдельно и сохраняют свои лицензии.
-
-[Стиль ГОСТ](https://www.zotero.org/styles/gost-r-7-0-5-2008-numeric-alphabetical) подготовил Rybakov Dmitriy, лицензия [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Шаблон DOCX основан на стандартном шаблоне Pandoc.
+**Legacy prototype / Старый прототип** — [ZotLit](PROTOTYPE.ru.md). `Start.cmd` runs the legacy experiment. Для установки плагина запускать `Start.cmd` не нужно.

@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { ItemView, WorkspaceLeaf, Notice, MarkdownView } from "obsidian";
 import { promises as fs } from "node:fs";
 import { createHash } from "node:crypto";
@@ -26,7 +27,7 @@ export class Reader extends ItemView {
     super(leaf);
   }
   getDisplayText() {
-    return this.item ? cslTitle(this.item) : "Статья";
+    return this.item ? cslTitle(this.item) : t("article");
   }
   getViewType() {
     return READER;
@@ -45,7 +46,7 @@ export class Reader extends ItemView {
     await super.setState(state, result);
     this.state = state;
     if (!this.plugin.catalog) {
-      this.contentEl.setText("Загрузка каталога…");
+      this.contentEl.setText(t("loading"));
       return;
     }
     await this.show(state);
@@ -59,7 +60,7 @@ export class Reader extends ItemView {
     const item = this.plugin.catalog?.items.find((i) => i.key === state.item);
     const file = item?.files.find((f) => f.key === state.attachment);
     if (!item || !file) {
-      root.setText("Вложение недоступно в текущем каталоге.");
+      root.setText(t("unavailableAttachment"));
       return;
     }
     this.item = item;
@@ -68,11 +69,11 @@ export class Reader extends ItemView {
       text: cslTitle(item),
       attr: { title: cslTitle(item) },
     });
-    const cite = heading.createEl("button", { text: "Вставить ссылку" });
+    const cite = heading.createEl("button", { text: t("insert") });
     cite.onclick = () => {
       const note = this.plugin.note();
       if (note) this.plugin.insert(note, item);
-      else new Notice("Откройте заметку для редактирования");
+      else new Notice(t("editNote"));
     };
     const bar = root.createDiv("zs-toolbar");
     const tabs = bar.createDiv("zs-tabs");
@@ -94,7 +95,7 @@ export class Reader extends ItemView {
     } else {
       tabs.remove();
       const select = bar.createEl("select", {
-        attr: { "aria-label": "Версия статьи" },
+        attr: { "aria-label": t("version") },
       });
       for (const f of item.files)
         select.createEl("option", {
@@ -118,8 +119,11 @@ export class Reader extends ItemView {
       mark: Mark = { attachment: file.key },
       refs = new Map<string, Mark>(),
       draw = async () => {};
-    const button = (name: string, run: () => void) => {
-      const b = controls.createEl("button", { text: name });
+    const button = (name: string, label: string, run: () => void) => {
+      const b = controls.createEl("button", {
+        text: name,
+        attr: { title: label, "aria-label": label },
+      });
       b.onclick = run;
       return b;
     };
@@ -142,16 +146,14 @@ export class Reader extends ItemView {
           if (el) {
             el.classList.add("zs-hit");
             el.scrollIntoView({ block: "center" });
-          } else new Notice("Ссылка на источник в статье не найдена");
+          } else new Notice(t("missingLink"));
         } else if (state.selection) {
           if (
             state.digest !== mark.digest ||
             state.layout !== "1" ||
             !highlight(article, state.selection)
           )
-            new Notice(
-              "Версия или разметка изменилась. Открыта статья без подсветки.",
-            );
+            new Notice(t("noHighlight"));
         }
       } else {
         const { pdf, js } = await openPdf(file);
@@ -166,18 +168,18 @@ export class Reader extends ItemView {
           num = Math.max(1, Math.min(pdf.numPages, Math.round(n) || 1));
           void draw().catch((e) => this.plugin.warn(e));
         };
-        button("‹", () => turn(num - 1));
+        button("‹", t("prevPage"), () => turn(num - 1));
         const pageNo = controls.createEl("input", {
           type: "number",
           attr: {
             min: "1",
             max: String(pdf.numPages),
-            "aria-label": "Лист PDF",
+            "aria-label": t("pdfSheet"),
           },
         });
         pageNo.onchange = () => turn(Number(pageNo.value));
         const count = controls.createSpan();
-        button("›", () => turn(num + 1));
+        button("›", t("nextSheet"), () => turn(num + 1));
         draw = async () => {
           const current = ++version,
             n = num;
@@ -196,8 +198,7 @@ export class Reader extends ItemView {
           if (current !== version || token !== this.seq) return;
           pageNo.value = String(n);
           count.setText("/ " + pdf.numPages);
-          count.title =
-            "Номер листа в PDF. Страница публикации проверяется при цитировании.";
+          count.title = t("pdfHint");
           article.empty();
           scroller.scrollTop = 0;
           mark = { attachment: file.key, page: n };
@@ -234,8 +235,7 @@ export class Reader extends ItemView {
                   .reduce((sum, t) => sum + (t.str?.length || 0), 0);
               sel = pos(a) + b + "," + (pos(c) + d);
             }
-            if (!highlight(layer, sel))
-              new Notice("Открыта страница. Точное выделение недоступно.");
+            if (!highlight(layer, sel)) new Notice(t("noSelection"));
           }
         };
         await draw();
@@ -245,7 +245,7 @@ export class Reader extends ItemView {
         ["−", -0.15],
         ["+", 0.15],
       ] as const)
-        button(name, () => {
+        button(name, step > 0 ? t("zoomIn") : t("zoomOut"), () => {
           zoom = Math.min(2.5, Math.max(0.55, zoom + step));
           void draw().catch((e) => this.plugin.warn(e));
         });
@@ -285,7 +285,7 @@ export class Reader extends ItemView {
       cleanups.push(this.bind(article, capture));
     } catch (e) {
       if (token === this.seq) {
-        article.setText("Ошибка чтения. " + String(e));
+        article.setText(t("readError") + String(e));
         this.plugin.warn(e);
       }
     }
@@ -294,9 +294,8 @@ export class Reader extends ItemView {
     const doc = article.ownerDocument,
       win = doc.defaultView!;
     const handle = doc.createElement("button");
-    handle.textContent = "⠿ Вставить цитату";
-    handle.title =
-      "Нажмите для вставки в заметку или перетащите в нужное место";
+    handle.textContent = t("quote");
+    handle.title = t("quoteHint");
     handle.onkeydown = (e) => {
       if (clip && (e.key === "Enter" || e.key === " ")) {
         e.preventDefault();
@@ -366,7 +365,7 @@ export class Reader extends ItemView {
       clear();
       const dest = view || (click ? this.plugin.note() : null);
       if (!dest || (!click && pos == null)) {
-        new Notice("Перетащите в текст заметки");
+        new Notice(t("drop"));
         return;
       }
       this.plugin.insert(dest, selected.item, selected, pos);

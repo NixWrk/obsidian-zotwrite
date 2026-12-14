@@ -1,4 +1,4 @@
-Zotero Science 0.1.0 — AGPL-3.0-or-later. See LICENSE and ThirdParty.txt.
+Zotero Science — AGPL-3.0-or-later. See LICENSE and ThirdParty.txt.
 CSL default.csl by Dmitriy Rybakov, ru.xml by Alexei Kouprianov and CSL contributors (CC BY-SA 3.0, credits in each file).
 Word reference derived from Pandoc default. Pandoc WASM 3.10 via pandoc-wasm 1.1.0, GPL, source https://github.com/jgm/pandoc/tree/3.10
 KaTeX and fonts https://github.com/KaTeX/KaTeX. citeproc-js under AGPL 3 or later.

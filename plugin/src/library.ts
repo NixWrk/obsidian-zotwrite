@@ -1,3 +1,4 @@
+import { language } from "./i18n";
 import type { Item, Catalog, Attachment } from "./model";
 
 export type Choice = { item: Item; file?: Attachment; files?: Attachment[] };
@@ -30,7 +31,7 @@ export function queryLibrary(catalog: Catalog, scope: Scope, q: string) {
     out.sort((a, b) =>
       String(a.item.csl.title || a.item.cite).localeCompare(
         String(b.item.csl.title || b.item.cite),
-        "ru",
+        language,
         { numeric: true },
       ),
     );
@@ -42,7 +43,7 @@ export function collectionTree(catalog: Catalog) {
     const root = branch(lib, "");
     libraries.set(lib, root);
     for (const path of [...folders].sort((a, b) =>
-      a.localeCompare(b, "ru", { numeric: true }),
+      a.localeCompare(b, language, { numeric: true }),
     )) {
       let node = root;
       for (const name of path.split(" / ")) {

@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import fs from "node:fs";
 import path from "node:path";
 import { homedir } from "node:os";
@@ -122,13 +123,12 @@ export function snapshot(db: Buffer, wal: Buffer) {
 }
 function readDb(file: string) {
   const before = fingerprint(file);
-  if (fs.existsSync(file + "-journal")) throw Error("Zotero занят");
+  if (fs.existsSync(file + "-journal")) throw Error(t("busy"));
   const db = fs.readFileSync(file),
     wal = fs.existsSync(file + "-wal")
       ? fs.readFileSync(file + "-wal")
       : Buffer.alloc(0);
-  if (before !== fingerprint(file))
-    throw Error("База изменилась во время чтения");
+  if (before !== fingerprint(file)) throw Error(t("dbChanged"));
   return snapshot(db, wal);
 }
 const fields = {
@@ -361,6 +361,6 @@ export async function scan(
     }
   }
   if (!result.profile)
-    throw Error(result.errors.join("\n") || "Нет доступных библиотек Zotero");
+    throw Error(result.errors.join("\n") || t("noLibraries"));
   return result;
 }

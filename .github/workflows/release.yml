@@ -1,0 +1,36 @@
+name: Release Obsidian plugin
+on:
+  push:
+    tags: ['[0-9]+.[0-9]+.[0-9]+']
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: plugin
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+      - name: Check release tag
+        run: test "$(node -p "require('./manifest.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm ci --ignore-scripts --legacy-peer-deps
+      - run: npm run check
+      - run: npm test
+      - name: Publish tested plugin
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum zotero-science.zip zotero-science/{main.js,manifest.json,styles.css} > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Zotero Science $GITHUB_REF_NAME" --notes-file ../RELEASE.md \
+            zotero-science/{main.js,manifest.json,styles.css} zotero-science.zip ThirdParty.txt SHA256SUMS

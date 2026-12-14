@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import CSL from "citeproc";
 import type { Item } from "./model";
 export type Citation = {
@@ -92,12 +93,12 @@ export function renderCitations(
     );
   return { labels, bibliography };
 }
-export const refsBlock = "\n\n## Список литературы\n\n::: {#refs}\n:::\n";
+export const refsBlock = () => t("refs");
 export function refsSuffix(text: string) {
   if (/\{#refs\}|<div[^>]*id=["']refs["']/i.test(text)) return "";
   return /^#{1,6}\s+(Список литературы|Литература|References)\s*$/im.test(text)
     ? "\n\n::: {#refs}\n:::\n"
-    : refsBlock;
+    : refsBlock();
 }
 export function preserveKeys(items: Item[], prior: Record<string, string[]>) {
   const history: Record<string, string[]> = { ...prior };

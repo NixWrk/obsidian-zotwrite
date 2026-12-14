@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { createPandocInstance } from "../node_modules/pandoc-wasm/src/core.js";
 export async function convert(data: any) {
   const { wasm, template, style, text, refs, live, lua } = data;
@@ -46,7 +47,7 @@ export async function convert(data: any) {
   }
   const result = await engine.convert(options, text, files);
   const out = result.files["result.docx"];
-  if (!out?.size) throw Error(result.stderr || "Pandoc не создал DOCX");
+  if (!out?.size) throw Error(result.stderr || t("noOutput"));
   return {
     bytes: await out.arrayBuffer(),
     warnings: result.warnings

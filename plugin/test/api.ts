@@ -4,6 +4,7 @@ export * from "../src/alignment";
 export * from "../src/library";
 export * from "../src/match";
 export * from "../src/model";
+export * from "../src/i18n";
 export * from "../src/word";
 export * from "../src/convert";
 export * from "../src/citations";
