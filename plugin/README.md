@@ -72,6 +72,18 @@ The refresh button next to search rereads the local catalog. To open Zotero on s
 
 **Refresh and sync → Reload local libraries and styles** rescans local data. The plugin also checks for changes every minute. **Open Zotero to sync** brings up Zotero so you can check the active profile and run sync. Zotero manages [cloud sync](https://www.zotero.org/support/sync) and attachment downloads. The plugin reads local databases and never writes to them.
 
+## Cite several works together
+
+1. Drag a paper title from the library into the note or choose **Insert a citation or group**.
+2. In Live Preview, right-click or **Shift+click** the citation to edit it. A regular click opens the paper. From the keyboard, put the cursor in the citation and run **Insert a citation or group** from the command palette.
+3. Search by author, title or DOI. Choose a locator type and number or range for each work. Use the arrows to reorder sources. A journal style may apply its own sort order.
+
+For example, `[@lane2025, fig. 2; @park2024, pp. 12–15]` points to a figure in one paper and pages in another. Cite the same paper again with a different locator. In a publication DOCX, separate numbers in a semicolon-separated numeric group link to their respective entries. A collapsed range or author–year group links to the first work.
+
+If Zotero keys change, run **Update keys in this note** and review the replacements before applying them. The command skips code and ambiguous aliases. Undo all replacements with one **Ctrl+Z**.
+
+For a dependent journal style, install both the journal style and its parent in Zotero. ZotWrite reads the local parent rules and preserves the journal style identifier in Word fields.
+
 ## Word export
 
 Each export creates a new file under `ZotWrite Exports`.
@@ -84,7 +96,7 @@ Each export creates a new file under `ZotWrite Exports`.
 
 **Keep links to PDF and HTML in the text** applies to this export only. Leave it unchecked for submission. Checking it keeps ZotWrite links to the original passages and reveals the personal copy option. The source note is unchanged.
 
-Before export, expand the warnings to see records classified as web pages, missing citation keys or journal articles with incomplete details. Check those records in Zotero and refresh the catalog. ZotWrite uses the parent record type, even if you read an HTML attachment. Bibliographic fields have priority over recognized lines in Extra. Free-form notes are excluded. The selected CSL determines which fields appear. The built-in publication style adapts [Dmitriy Rybakov’s numeric GOST style](resources/default.csl) under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Live fields use the original style for compatibility with Zotero.
+Before export, expand the warnings to see records classified as web pages, missing citation keys or journal articles with incomplete details. Check those records in Zotero and refresh the catalog. ZotWrite uses the parent record type, even if you read an HTML attachment. Bibliographic fields have priority over recognized lines in Extra. Free-form notes are excluded. The selected CSL determines which fields appear. The built-in publication style adapts [Dmitriy Rybakov’s numeric GOST style](resources/default.csl) under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The bundled style for live fields keeps the Zotero GOST identifier. Refreshing fields applies the style installed in Zotero.
 
 For a journal, add the files to your vault and set note properties like these.
 

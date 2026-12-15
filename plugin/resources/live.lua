@@ -17,8 +17,11 @@ function Cite(node)
   local row={id=rec.id,uris={rec.uri},itemData=rec.data}
   local suffix=pandoc.utils.stringify(c.suffix)
   if #suffix>0 then
-    row.locator=suffix:gsub("^,%s*pp?%.",""):gsub(" ",""):gsub("^%s*","")
-    row.label="page"
+    local labels={p="page",pp="page",chap="chapter",sec="section",para="paragraph",fig="figure",tbl="table",vol="volume",app="appendix"}
+    local cleaned=suffix:gsub(" "," "):gsub("^,%s*","")
+    local unit,value=cleaned:match("^(%a+)%.%s*(.+)$")
+    row.label=labels[unit] or "page"
+    row.locator=value or cleaned
   end
   table.insert(rows,row)
  end

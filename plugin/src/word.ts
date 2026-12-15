@@ -1,4 +1,5 @@
 import { t } from "./i18n";
+import { formatGroup } from "./locator";
 import { parse } from "./citations";
 import type { Item } from "./model";
 import { pathToFileURL } from "node:url";
@@ -20,15 +21,10 @@ export function wordInput(
   const byItem = new Map([...items.values()].map((a) => [a.key, a]));
   let text = markdown;
   for (const c of cites.reverse()) {
-    const value =
-      "[" +
-      c.keys
-        .map(
-          (k, i) =>
-            "@" + items.get(k)!.cite + (c.pages[i] ? ", p. " + c.pages[i] : ""),
-        )
-        .join("; ") +
-      "]";
+    const value = formatGroup(
+      c.entries.map((entry) => ({ ...entry, key: items.get(entry.key)!.cite })),
+      "en",
+    );
     text = text.slice(0, c.from) + value + text.slice(c.to);
   }
   text = text.replace(/^---\r?\n[\s\S]*?\n(?:---|\.\.\.)(?:\r?\n|$)/, "");

@@ -1,4 +1,7 @@
 export * from "../src/catalog";
+export * from "../src/locator";
+export * from "../src/dependent";
+export * from "../src/zotero-prefs";
 export * from "../src/html";
 export * from "../src/source-map";
 export * from "../src/alignment";

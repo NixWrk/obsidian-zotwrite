@@ -97,6 +97,17 @@ export class Actions {
   toolbar(root: HTMLElement) {
     const bar = root.createDiv("zs-actions");
     button(bar, "library", t("find"), this.search);
+    button(
+      bar,
+      "quote",
+      t("composeCitation"),
+      () => {
+        const note = this.p.note();
+        if (note) this.p.compose(note);
+        else new Notice(t("editNote"));
+      },
+      true,
+    );
     button(bar, "list-ordered", t("sources"), () => void this.sources());
     button(bar, "file-output", "Word", () => new WordExport(this.p).open());
     button(bar, "list-checks", t("check"), () => this.check(), true);

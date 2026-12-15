@@ -37,6 +37,8 @@ To update manually, replace those three files. Keep `data.json` for your setting
 
 ZotWrite adds a bibliography at the end of the note. Markdown keeps the key `[@lane2025]` while Live Preview and Reading view show the formatted citation. Use the sliders to choose a style for one note or the whole vault.
 
+Drag a title from the library into your note to cite a paper. In Live Preview, **Shift+click** a citation to add another source or change a page, figure or table number.
+
 [Configure CSL styles](plugin/README.md#settings-and-sync) · [Match translated passages to PDF pages](plugin/README.md#matching-translated-passages)
 
 ## Export to Word
@@ -69,6 +71,8 @@ Copy and paste events in the reader use a temporary token that expires after thr
 В разделе **Настройки → Сторонние плагины → Обзор** найдите [ZotWrite](https://community.obsidian.md/plugins/zotwrite). Если плагин не появился в каталоге, воспользуйтесь [ручной установкой](plugin/README.ru.md#установка-и-обновление).
 
 Откройте заметку и нажмите **Найти статью**. Справа выберите коллекцию Zotero и откройте PDF или HTML. Выделите текст и нажмите **Вставить цитату** в заголовке статьи. Если пересказываете своими словами, нажмите **Вставить ссылку** в списке работ. Список литературы появится в конце заметки.
+
+Чтобы сослаться на работу, перетащите её название из библиотеки в заметку. В режиме живого просмотра нажмите **Shift** и щёлкните по ссылке, чтобы добавить вторую работу или указать страницу, рисунок или таблицу.
 
 Для отправки статьи нажмите **Word → Для публикации**. Номера цитирований ведут к списку литературы. Флажок **Оставить ссылки на PDF и HTML в тексте** по умолчанию снят. В заметке все переходы сохраняются.
 

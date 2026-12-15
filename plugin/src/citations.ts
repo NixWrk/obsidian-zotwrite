@@ -1,3 +1,4 @@
+import { parseEntry, type Entry } from "./locator";
 import { t } from "./i18n";
 import CSL from "citeproc";
 import type { Item } from "./model";
@@ -7,6 +8,7 @@ export type Citation = {
   raw: string;
   keys: string[];
   pages: string[];
+  entries: Entry[];
 };
 export function parse(text: string) {
   const hidden = (s: string) => s.replace(/[^\n]/g, " ");
@@ -18,21 +20,20 @@ export function parse(text: string) {
     );
   const found: Citation[] = [];
   for (const m of body.matchAll(/\[@[^[\]\n]+\]/gu)) {
-    const parts = m[0]
+    const raw = text.slice(m.index, m.index + m[0].length);
+    if (raw !== m[0]) continue;
+    const entries = raw
       .slice(1, -1)
       .split(/\s*;\s*/)
-      .map((s) =>
-        /^@([\p{L}\d_:.+-]+)(?:,\s*(?:(?:с|c|pp?|стр)\.?\s*)?([eE]\d+|[\dIVXLCDMivxlcdm–—-]+))?$/u.exec(
-          s,
-        ),
-      );
-    if (parts.some((x) => !x)) continue;
+      .map(parseEntry);
+    if (!entries.every((entry): entry is Entry => !!entry)) continue;
     found.push({
       from: m.index,
       to: m.index + m[0].length,
       raw: m[0],
-      keys: parts.map((x) => x![1]),
-      pages: parts.map((x) => x![2] || ""),
+      entries,
+      keys: entries.map((x) => x.key),
+      pages: entries.map((x) => x.value),
     });
   }
   return found;
@@ -40,9 +41,27 @@ export function parse(text: string) {
 export function bind(items: Item[]) {
   const map = new Map<string, Item>();
   for (const item of items) map.set(item.cite, item);
+  const legacy = new Map<string, Item | null>();
   for (const item of items)
-    for (const alias of item.aliases) if (!map.has(alias)) map.set(alias, item);
+    for (const alias of item.aliases)
+      legacy.set(alias, legacy.has(alias) ? null : item);
+  for (const [alias, item] of legacy)
+    if (item && !map.has(alias)) map.set(alias, item);
   return map;
+}
+export function keyChanges(text: string, items: Map<string, Item>) {
+  const changes: { from: number; to: number; insert: string; old: string }[] =
+    [];
+  for (const c of parse(text)) {
+    for (const entry of c.raw.matchAll(/@([\p{L}\d_:.+-]+)/gu)) {
+      const old = entry[1],
+        item = items.get(old);
+      if (!item || item.cite === old || items.get(item.cite) !== item) continue;
+      const from = c.from + entry.index + 1;
+      changes.push({ from, to: from + old.length, insert: item.cite, old });
+    }
+  }
+  return changes;
 }
 export function renderCitations(
   cites: Citation[],
@@ -78,7 +97,7 @@ export function renderCitations(
     properties: { noteIndex: 0 },
     citationItems: c.keys.map((k, j) => ({
       id: items.get(k)!.cite,
-      ...(c.pages[j] ? { locator: c.pages[j], label: "page" } : {}),
+      ...(c.pages[j] ? { locator: c.pages[j], label: c.entries[j].kind } : {}),
     })),
   }));
   if (clusters.length) {

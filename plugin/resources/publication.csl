@@ -22,6 +22,8 @@
       <term name="editor">под ред.</term>
       <term name="accessed">дата обращения</term>
       <term name="page" form="short">с.</term>
+      <term name="table" form="short">табл.</term>
+      <term name="appendix" form="short">прил.</term>
       <term name="translator">перевод</term>
     </terms>
   </locale>
@@ -91,7 +93,7 @@
     <sort>
       <key variable="citation-number"/>
     </sort>
-    <layout prefix="[" suffix="]" delimiter=", ">
+    <layout prefix="[" suffix="]" delimiter="; ">
       <text variable="citation-number"/>
       <group prefix=",">
         <label plural="never" prefix=" " variable="locator" form="short"/>

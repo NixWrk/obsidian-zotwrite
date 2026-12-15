@@ -202,12 +202,42 @@ export async function compactDocx(input: Input) {
     );
   }
   function citation(c: Citation) {
-    const label = run(labels.get(c.raw) || c.raw);
+    const formatted = labels.get(c.raw) || c.raw;
+    const label = run(formatted);
     if (!live) {
-      const anchor = anchors.get(c.keys[0]);
-      return anchor
-        ? '<w:hyperlink w:anchor="' + anchor + '">' + label + "</w:hyperlink>"
-        : label;
+      const linked = (text: string, anchor?: string) =>
+        anchor
+          ? '<w:hyperlink w:anchor="' +
+            anchor +
+            '">' +
+            run(text) +
+            "</w:hyperlink>"
+          : run(text);
+      // Resolve bibliography numbers after CSL has sorted the group.
+      if (
+        c.keys.length > 1 &&
+        /^\[\d/.test(formatted) &&
+        formatted.endsWith("]")
+      ) {
+        const parts = formatted.slice(1, -1).split(/;\s*/);
+        const targets = parts.map((part) => {
+          const number = /^(\d+)(?:,|$)/.exec(part)?.[1];
+          return c.keys
+            .map((key) => anchors.get(key))
+            .find((a) => a === "zw_ref_" + number);
+        });
+        if (
+          parts.length === c.keys.length &&
+          targets.every(Boolean) &&
+          new Set(targets).size === parts.length
+        )
+          return (
+            run("[") +
+            parts.map((part, i) => linked(part, targets[i])).join(run("; ")) +
+            run("]")
+          );
+      }
+      return linked(formatted, anchors.get(c.keys[0]));
     }
     const citationItems = c.keys.map((key, i) => {
       const { id, uri, data } = live[key];
@@ -215,7 +245,9 @@ export async function compactDocx(input: Input) {
         id,
         uris: [uri],
         itemData: { ...data, id },
-        ...(c.pages[i] ? { label: "page", locator: c.pages[i] } : {}),
+        ...(c.pages[i]
+          ? { label: c.entries[i].kind, locator: c.pages[i] }
+          : {}),
       };
     });
     return field(

@@ -1,5 +1,43 @@
 // UI language follows Obsidian. CSL and document settings are independent.
 const messages = {
+  editCitation: ["Edit citation", "Изменить цитирование"],
+  composeCitation: ["Insert a citation or group", "Вставить ссылку или группу"],
+  addWork: ["Add a source", "Добавить источник"],
+  searchWork: [
+    "Search by author, title or DOI",
+    "Поиск по автору, названию или DOI",
+  ],
+  noWorksFound: ["No other matching sources", "Других совпадений нет"],
+  removeWork: ["Remove from group", "Убрать из группы"],
+  earlierWork: ["Move up", "Выше"],
+  laterWork: ["Move down", "Ниже"],
+  locatorKind: ["Locator type", "Тип указателя"],
+  locatorValue: ["Number or range", "Номер или диапазон"],
+  optionalRange: ["Optional, e.g. 12–15", "Необязательно, например 12–15"],
+  badRange: [
+    "Enter a number or range such as 12–15 or 2.1.",
+    "Введите номер или диапазон, например 12–15 или 2.1.",
+  ],
+  changedNote: [
+    "The note or catalog changed. Reopen the citation.",
+    "Заметка или каталог изменились. Откройте цитирование заново.",
+  ],
+  applyEdit: ["Apply", "Применить"],
+  cancelEdit: ["Cancel", "Отмена"],
+  dragWork: [
+    "Click to open or drag the title into the note to cite",
+    "Нажмите, чтобы открыть, или перетащите название в заметку",
+  ],
+  clickHelp: [
+    "Click to open · Right-click to edit",
+    "Нажмите, чтобы открыть · Правая кнопка для правки",
+  ],
+  fixKeys: ["Update keys in this note", "Обновить ключи в заметке"],
+  keysCurrent: ["No former keys found", "Прежних ключей нет"],
+  keysUndo: [
+    "One undo restores all old keys.",
+    "Все замены можно отменить одним действием.",
+  ],
   mapMismatch: [
     "The PDF has changed. Its saved page and highlights cannot be verified.",
     "PDF изменился. Нельзя подтвердить сохранённый лист и выделение.",

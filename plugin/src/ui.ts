@@ -24,7 +24,8 @@ import {
 } from "@codemirror/view";
 import { type Item, versionLabels, hasFragment } from "./model";
 import type ZotWrite from "./main";
-import { parse } from "./citations";
+import { parse, keyChanges } from "./citations";
+import { reviewKeys } from "./edit-citation";
 import {
   queryLibrary,
   allWorks,
@@ -360,6 +361,9 @@ export class Sources extends ItemView {
         list.length,
     });
     const tools = header.createDiv("zs-source-tools");
+    if (this.plugin.items && keyChanges(text, this.plugin.items).length)
+      tools.createEl("button", { text: t("fixKeys") }).onclick = () =>
+        reviewKeys(this.plugin, note);
     if (bibliography.size) {
       const copy = tools.createEl("button", {
         text: t("sourceSelect"),
@@ -416,6 +420,14 @@ export class Sources extends ItemView {
           note.editor.offsetToPos(c.to),
         );
         note.editor.focus();
+      };
+      controls.createEl("button", { text: t("editCitation") }).onclick = () => {
+        const index = this.positions.get(key);
+        const c =
+          cites[
+            index === undefined ? 0 : (index + cites.length - 1) % cites.length
+          ];
+        this.plugin.compose(note, c.from, c.raw);
       };
       const versions = item ? versionLabels(item) : [];
       for (const [index, file] of (item?.files || []).entries())
@@ -487,6 +499,8 @@ class CiteWidget extends WidgetType {
   constructor(
     readonly label: string,
     readonly missing: boolean,
+    readonly position: number,
+    readonly raw: string,
     readonly keys: string[],
     readonly plugin: ZotWrite,
   ) {
@@ -496,6 +510,8 @@ class CiteWidget extends WidgetType {
     return (
       w.label === this.label &&
       w.missing === this.missing &&
+      w.position === this.position &&
+      w.raw === this.raw &&
       w.keys.join(";") === this.keys.join(";")
     );
   }
@@ -506,7 +522,17 @@ class CiteWidget extends WidgetType {
         text: this.label,
       }),
     );
-    if (!this.missing) this.plugin.citationLink(el, this.keys);
+    const edit = () => {
+      const note = this.plugin
+        .markdownViews()
+        .find((n) => n.editor.cm === view);
+      if (note) this.plugin.compose(note, this.position, this.raw);
+    };
+    if (!this.missing) this.plugin.citationLink(el, this.keys, edit);
+    else {
+      el.title = t("editCitation");
+      el.onclick = edit;
+    }
     return el;
   }
   ignoreEvent() {
@@ -533,7 +559,14 @@ export function live(plugin: ZotWrite) {
         .map((c) => {
           const value = labels.get(c.raw);
           return Decoration.replace({
-            widget: new CiteWidget(value || c.raw, !value, c.keys, plugin),
+            widget: new CiteWidget(
+              value || c.raw,
+              !value,
+              c.from,
+              c.raw,
+              c.keys,
+              plugin,
+            ),
           }).range(c.from, c.to);
         }),
     );

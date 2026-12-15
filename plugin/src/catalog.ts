@@ -105,14 +105,17 @@ export async function* installedStyles() {
     return;
   }
   for (const p of roots) {
-    const folder = path.join(p.dir, "styles");
-    for (const name of await readdir(folder).catch(() => [])) {
-      if (!/^[a-z0-9][a-z0-9._-]*\.csl$/i.test(name)) continue;
-      const file = path.join(folder, name);
-      yield {
-        key: "zotero:" + name.slice(0, -4),
-        read: () => readFile(file, "utf8"),
-      };
+    for (const hidden of [false, true]) {
+      const folder = path.join(p.dir, "styles", hidden ? "hidden" : "");
+      for (const name of await readdir(folder).catch(() => [])) {
+        if (!/^[a-z0-9][a-z0-9._-]*\.csl$/i.test(name)) continue;
+        const file = path.join(folder, name);
+        yield {
+          key: "zotero:" + name.slice(0, -4),
+          hidden,
+          read: () => readFile(file, "utf8"),
+        };
+      }
     }
   }
 }

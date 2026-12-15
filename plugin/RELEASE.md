@@ -1,13 +1,13 @@
 ## English
 
-- Choose **Word → For publication** to keep clickable citations, a formatted bibliography and editable equations. The built-in publication style includes journal details and linked DOIs. Custom CSL styles take precedence.
-- **Keep links to PDF and HTML in the text** is off by default. Enable it for the current export to keep passage links or create a personal copy with local paths.
-- Review missing journal details and web records before exporting. ZotWrite reads additional bibliographic fields and recognized entries in Zotero Extra.
-- Fixed library loading and refresh with deferred tabs. Insert quotes from the reader header and enlarge a narrow PDF with **Read**.
+- Drag a title from your library into a note or choose **Insert a citation or group**. Right-click or **Shift+click** a citation to edit the group.
+- Set a page range, chapter, section, paragraph, figure, table, volume or appendix for each mention. Live Zotero fields in Word retain the locator type.
+- Preview former citation keys before updating the current note. Undo all replacements in one step.
+- Use dependent journal styles when the parent CSL is installed locally in Zotero.
 
 ## Русский
 
-- Выберите **Word → Для публикации**. Цитирования ведут к списку литературы, формулы можно редактировать. Базовый стиль выводит данные журнала и кликабельный DOI. Выбранный CSL журнала имеет приоритет.
-- Флажок **Оставить ссылки на PDF и HTML в тексте** по умолчанию снят. Включите его для текущего экспорта, чтобы сохранить переходы к фрагментам или создать копию с локальными путями.
-- Перед экспортом можно проверить веб-источники и недостающие сведения о публикациях. Расширен импорт библиографических полей Zotero, включая данные из Extra.
-- Исправлено открытие библиотеки и обновление каталога с фоновыми вкладками. Кнопка вставки цитаты находится в заголовке статьи. Для увеличения PDF нажмите **Читать**.
+- Перетащите название статьи в заметку или нажмите **Вставить ссылку или группу**. Чтобы изменить состав группы, щёлкните по ссылке правой кнопкой или с зажатым **Shift**.
+- У каждого упоминания можно указать страницу или диапазон, главу, раздел, параграф, рисунок, таблицу, том или приложение. Живые поля Zotero в Word сохраняют тип указателя.
+- Перед обновлением прежних ключей в текущей заметке можно проверить список замен. Все замены отменяются одним действием.
+- Можно выбрать зависимый стиль журнала, если его родительский CSL установлен в Zotero.

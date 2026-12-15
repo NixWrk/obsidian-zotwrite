@@ -880,3 +880,72 @@
   color: var(--text-muted);
   font-style: italic;
 }
+
+.zs-library .zs-result button.zs-title[draggable="true"] {
+  cursor: grab;
+}
+.zs-library .zs-result button.zs-title:active {
+  cursor: grabbing;
+}
+.zs-cite-editor .zs-edit-group,
+.zs-cite-editor .zs-edit-results,
+.zs-key-review {
+  overflow: auto;
+  max-height: 36vh;
+  overflow-wrap: anywhere;
+}
+.zs-cite-editor .zs-edit-row {
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.zs-cite-editor .zs-edit-tools,
+.zs-edit-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.zs-cite-editor .zs-edit-tools input {
+  flex: 1 1 120px;
+  min-width: 90px;
+}
+.zs-edit-tools input[aria-invalid="true"] {
+  border-color: var(--text-error);
+}
+.zs-cite-editor .zs-edit-add {
+  display: grid;
+  gap: 6px;
+  margin: 15px 0 6px;
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-medium);
+}
+.zs-cite-editor .zs-edit-add input {
+  width: 100%;
+}
+.zs-cite-editor .zs-edit-results {
+  max-height: 23vh;
+}
+.zs-cite-editor button.zs-edit-result {
+  display: grid;
+  width: 100%;
+  height: auto;
+  text-align: left;
+  white-space: normal;
+  justify-content: stretch;
+  padding: 8px;
+  gap: 3px;
+  background: transparent;
+  box-shadow: none;
+  line-height: 1.4;
+}
+.zs-cite-editor button.zs-edit-result small {
+  color: var(--text-muted);
+}
+.zs-cite-editor button.zs-edit-result:hover,
+.zs-cite-editor button.zs-edit-result:focus-visible {
+  background: var(--background-modifier-hover);
+}
+.zs-edit-actions {
+  justify-content: flex-end;
+}

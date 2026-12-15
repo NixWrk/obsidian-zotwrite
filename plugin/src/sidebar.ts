@@ -323,7 +323,23 @@ export class LibraryView extends ItemView {
         const { item, files } = choice;
         const row = this.results.createDiv("zs-result");
         this.rows.push({ choice, row });
-        workInfo(row, item, () => this.openChoice(choice));
+        const info = workInfo(row, item, () => this.openChoice(choice));
+        const title = info.querySelector<HTMLButtonElement>("button.zs-title")!;
+        title.draggable = true;
+        title.title = cslTitle(item) + "\n" + t("dragWork");
+        title.ondragstart = (event) => {
+          if (!event.dataTransfer) return;
+          this.plugin.draggedWork = item;
+          event.dataTransfer.effectAllowed = "copy";
+          event.dataTransfer.setData(
+            "application/x-zotwrite-item",
+            item.identity,
+          );
+          event.dataTransfer.setData("text/plain", "[@" + item.cite + "]");
+        };
+        title.ondragend = () => {
+          this.plugin.draggedWork = undefined;
+        };
         const controls = row.createDiv("zs-formats");
         const versions = versionLabels(item);
         if (!files?.length)

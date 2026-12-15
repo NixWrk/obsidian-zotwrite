@@ -1,4 +1,5 @@
-import { cslTitle, workInfo } from "./work";
+import { CitationEditor, atCursor, reviewKeys } from "./edit-citation";
+import { cslTitle, workInfo, details } from "./work";
 import { LibraryView, LIBRARY } from "./sidebar";
 import { asset } from "./assets";
 import { t, setLanguage, language } from "./i18n";
@@ -81,6 +82,7 @@ export default class ZotWrite extends Plugin {
   style = "";
   styles!: Styles;
   actions!: Actions;
+  draggedWork?: Item;
   custom = new Map<string, string>();
   refreshing = new Set<string>();
   locale = "";
@@ -216,6 +218,57 @@ export default class ZotWrite extends Plugin {
       name: t("quickFind"),
       callback: quickFind,
     });
+    this.addCommand({
+      id: "edit-citation",
+      name: t("composeCitation"),
+      editorCallback: (_, view) => {
+        if (view instanceof MarkdownView) this.compose(view);
+      },
+    });
+    this.addCommand({
+      id: "review-keys",
+      name: t("fixKeys"),
+      editorCallback: (_, view) => {
+        if (view instanceof MarkdownView) reviewKeys(this, view);
+      },
+    });
+    this.registerEvent(
+      w.on("editor-menu", (menu, _, view) => {
+        if (!(view instanceof MarkdownView)) return;
+        const cite = atCursor(view);
+        menu.addItem((i) =>
+          i
+            .setTitle(cite ? t("editCitation") : t("composeCitation"))
+            .setIcon("quote")
+            .onClick(() => this.compose(view, cite?.from)),
+        );
+      }),
+    );
+    this.registerEvent(
+      w.on("editor-drop", (event, editor, info) => {
+        const item = this.draggedWork;
+        if (
+          !item ||
+          event.defaultPrevented ||
+          !(info instanceof MarkdownView) ||
+          event.dataTransfer?.getData("application/x-zotwrite-item") !==
+            item.identity
+        )
+          return;
+        const pos = editor.cm.posAtCoords({
+          x: event.clientX,
+          y: event.clientY,
+        });
+        event.preventDefault();
+        this.draggedWork = undefined;
+        if (
+          pos == null ||
+          this.items.get(item.cite)?.identity !== item.identity
+        )
+          return void new Notice(t("drop"));
+        this.insert(info, item, undefined, pos);
+      }),
+    );
     this.actions.sources = async () => {
       const pane = w.getLeavesOfType(PANEL)[0] || w.getRightLeaf(false);
       if (pane) {
@@ -522,13 +575,57 @@ export default class ZotWrite extends Plugin {
       if (src) URL.revokeObjectURL(src);
     }
   }
-  citationLink(el: HTMLElement, keys: string[]) {
+  compose(view: MarkdownView, position?: number, raw?: string) {
+    if (view.getMode() !== "source" || !view.file)
+      return void new Notice(t("editNote"));
+    const cite =
+      position === undefined
+        ? atCursor(view)
+        : parse(view.editor.getValue()).find(
+            (c) => c.from === position && (!raw || c.raw === raw),
+          );
+    if (position !== undefined && !cite)
+      return void new Notice(t("changedNote"));
+    new CitationEditor(this, view, cite).open();
+  }
+  citationLink(el: HTMLElement, keys: string[], edit?: () => void) {
     el.addClass("zs-source-link");
     el.tabIndex = 0;
     el.setAttribute("role", "link");
-    const first = this.items.get(keys[0]);
     el.title =
-      keys.length > 1 ? t("choose") : first ? cslTitle(first) : t("openSource");
+      keys
+        .map((key) => {
+          const item = this.items.get(key);
+          if (!item) return t("missing") + key;
+          const d = details(item);
+          return [
+            d.title,
+            [d.authors, d.year, d.source].filter(Boolean).join(" · "),
+          ]
+            .filter(Boolean)
+            .join("\n");
+        })
+        .join("\n\n") + (edit ? "\n\n" + t("clickHelp") : "");
+    if (edit)
+      el.oncontextmenu = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const menu = new Menu();
+        menu.addItem((i) =>
+          i.setTitle(t("editCitation")).setIcon("pencil").onClick(edit),
+        );
+        for (const key of keys) {
+          const item = this.items.get(key);
+          if (item)
+            menu.addItem((i) =>
+              i
+                .setTitle(cslTitle(item))
+                .setIcon("book-open")
+                .onClick(() => this.openSource(item)),
+            );
+        }
+        menu.showAtMouseEvent(e);
+      };
     const activate = () => {
       const items = keys
         .map((k) => this.items.get(k))
@@ -552,13 +649,15 @@ export default class ZotWrite extends Plugin {
     el.onclick = (e) => {
       e.preventDefault();
       e.stopPropagation();
-      activate();
+      if (edit && e.shiftKey) edit();
+      else activate();
     };
     el.onkeydown = (e) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
         e.stopPropagation();
-        activate();
+        if (edit && e.shiftKey) edit();
+        else activate();
       }
     };
   }
