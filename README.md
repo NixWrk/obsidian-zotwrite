@@ -1,39 +1,51 @@
-# ZotWrite for Obsidian
+# ZotWrite
 
-Read a Zotero paper beside your draft. Select a passage to insert the quote, a formatted citation and a link back to the passage. Export your note to Word when it’s ready.
+**Cite Zotero papers as you write in Obsidian.** Read PDFs and HTML beside your draft. Select a passage to insert the quote, a citation and a link back to the source.
 
-[Install](#install) · [English guide](plugin/README.md) · [Инструкция на русском](plugin/README.ru.md) · [Latest release](https://github.com/NixWrk/obsidian-zotwrite/releases/latest)
+[Install](#install) · [English guide](plugin/README.md) · [Русский](plugin/README.ru.md) · [Latest release](https://github.com/NixWrk/obsidian-zotwrite/releases/latest)
 
 ![A note with the inserted quotation on the left, its highlighted HTML source in the middle and a Zotero collection on the right](docs/preview-en.png)
 
-*Example workspace with fictional papers. [View the Russian interface in dark mode](docs/preview-ru.png).*
-
-## Your first citation
-
-1. **Find a paper.** Open a note in editing mode and choose **Find article**. Browse your Zotero collections or search by title, author or DOI.
-2. **Quote or paraphrase.** Open a PDF or HTML attachment, select text and click **Insert quote**. To cite an idea in your own words, choose **Insert citation** directly in the results.
-3. **Check the source.** Click the formatted citation to reopen the paper, or follow the PDF or HTML link to the passage. ZotWrite adds a bibliography at the end of the note. For [translated HTML](plugin/README.md#matching-translated-passages), it checks the original and PDF before adding a confirmed page.
-
-Markdown keeps a Pandoc key such as `[@lane2025]`. Live Preview and Reading view show the selected CSL style. Click the sliders to choose a style for one note or the whole vault. Numeric GOST is included.
-
-| When you need to… | Choose in Word export |
-| --- | --- |
-| Keep editing citations with the Zotero Word add-in | **Edit** · live Zotero fields, updated with **Zotero → Refresh** |
-| Send a document to a colleague | **Share** · clickable citations and a formatted bibliography |
-| Open files on this computer | **Personal copy** · includes private local paths |
+*Fictional example · [Light theme in English](docs/preview-en.png) · [Тёмная тема на русском](docs/preview-ru.png)*
 
 ## Install
 
 **Windows · Obsidian Desktop 1.15.1+ · Local Zotero library**
 
-Open Zotero once and download the attachments you want to read. The standard release creates DOCX locally without a separate Pandoc installation.
+Open Zotero once and download the attachments you want to read. Numeric GOST and offline DOCX export are built in. No separate Pandoc installation is required.
 
-Choose **one** installation method.
+In **Settings → Community plugins → Browse**, search for **ZotWrite**. If it appears, select **Install** and then **Enable**.
 
-- **BRAT** — select **Add beta plugin**, enter `NixWrk/obsidian-zotwrite` and choose the latest release.
-- **Manual** — close Obsidian and save [main.js](https://github.com/NixWrk/obsidian-zotwrite/releases/latest/download/main.js), [manifest.json](https://github.com/NixWrk/obsidian-zotwrite/releases/latest/download/manifest.json) and [styles.css](https://github.com/NixWrk/obsidian-zotwrite/releases/latest/download/styles.css) in `.obsidian/plugins/zotwrite/` inside your vault.
+<details>
+<summary>Can’t find ZotWrite? Install the three release files manually</summary>
 
-Enable **ZotWrite** in **Settings → Community plugins**. The interface follows Obsidian’s language (Russian or English). [Upgrading from Zotero Science](plugin/README.md#upgrading-from-zotero-science)
+1. Close Obsidian. Create `.obsidian/plugins/zotwrite/` inside your vault.
+2. Save all three files in that folder — [main.js](https://github.com/NixWrk/obsidian-zotwrite/releases/latest/download/main.js) · [manifest.json](https://github.com/NixWrk/obsidian-zotwrite/releases/latest/download/manifest.json) · [styles.css](https://github.com/NixWrk/obsidian-zotwrite/releases/latest/download/styles.css).
+3. Reopen Obsidian and enable **ZotWrite** under **Settings → Community plugins**.
+
+To update manually, replace those three files. Keep `data.json` for your settings and citation key history.
+
+</details>
+
+[Upgrading from Zotero Science](plugin/README.md#upgrading-from-zotero-science)
+
+## Your first citation
+
+1. **Find a paper.** Open a note in editing mode and choose **Find article**. Browse Zotero collections or search by title, author or DOI.
+2. **Quote or paraphrase.** Select text in a PDF or HTML article and click **Insert quote**. For a paraphrase, choose **Insert citation** in the search results.
+3. **Check the source.** Click the citation to reopen the paper. Follow the adjacent PDF or HTML link to return to the passage.
+
+ZotWrite adds a bibliography at the end of the note. Markdown keeps the key `[@lane2025]` while Live Preview and Reading view show the formatted citation. Use the sliders to choose a style for one note or the whole vault.
+
+[Configure CSL styles](plugin/README.md#settings-and-sync) · [Match translated passages to PDF pages](plugin/README.md#matching-translated-passages)
+
+## Export to Word
+
+- **Edit** — keep live Zotero fields. In Word, use **Zotero → Refresh** with the Zotero add-in.
+- **Share** — send a formatted bibliography with clickable citations.
+- **Personal copy** — open files on this computer. This document contains local paths.
+
+[Set up a journal template](plugin/README.md#word-export)
 
 ## Local data and privacy
 
@@ -51,6 +63,8 @@ Copy and paste events in the reader use a temporary token that expires after thr
 ## Русский
 
 **[Установка и первая цитата](plugin/README.ru.md) · [Настройки для журнала](plugin/README.ru.md#word) · [Переводы и страницы PDF](plugin/README.ru.md#проверка-перевода-и-страниц)**
+
+В разделе **Настройки → Сторонние плагины → Обзор** найдите **ZotWrite**. Если плагин не появился в каталоге, воспользуйтесь [ручной установкой](plugin/README.ru.md#установка-и-обновление).
 
 Откройте заметку и нажмите **Найти статью**. Справа выберите коллекцию Zotero и откройте PDF или HTML. Выделите текст и нажмите **Вставить цитату**. Если пересказываете своими словами, нажмите **Вставить ссылку** в списке работ. Список литературы появится в конце заметки.
 

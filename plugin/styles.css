@@ -311,15 +311,42 @@ body > button.zs-drag {
   color: var(--text-accent);
   font-weight: var(--font-semibold);
 }
+.zs-settings {
+  container-type: inline-size;
+}
 .zs-settings .zs-tabs {
-  margin-bottom: 18px;
+  margin-bottom: 16px;
+}
+.zs-settings .zs-meta {
+  line-height: 1.5;
+  margin: 5px 0 12px;
+}
+.zs-settings .zs-word-help {
+  font-size: var(--font-ui-small);
+  padding-block: 10px;
+}
+.zs-settings .zs-word-help summary {
+  cursor: pointer;
+  color: var(--text-accent);
+}
+.zs-settings .zs-tabs button:focus-visible,
+.zs-settings .zs-word-help summary:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
 }
 .zs-settings .zs-tabs button {
   flex: 1;
 }
 .zs-settings .setting-item {
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
+  padding-block: 10px;
+}
+.zs-settings .setting-item.setting-item-heading {
+  padding-block: 8px;
+}
+.zs-settings .setting-item-info {
+  overflow-wrap: anywhere;
 }
 .zs-settings .setting-item-control {
   min-width: 0;
@@ -328,7 +355,20 @@ body > button.zs-drag {
 .zs-settings select,
 .zs-settings .dropdown {
   max-width: min(100%, 310px);
+  min-width: 0;
   text-overflow: ellipsis;
+}
+@container (max-width: 460px) {
+  .zs-settings .zs-dropdown .setting-item-control {
+    flex-basis: 100%;
+  }
+  .zs-settings .zs-dropdown .setting-item-info {
+    flex-basis: 100%;
+  }
+  .zs-settings .setting-item-control select {
+    width: 100%;
+    max-width: 100%;
+  }
 }
 .zs-pick {
   float: right;

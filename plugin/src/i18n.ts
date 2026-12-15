@@ -71,10 +71,16 @@ const messages = {
   ],
   autoStart: ["Open Zotero at startup", "Открывать Zotero при запуске"],
   autoStartHint: [
-    "Use the registered Zotero link. Its window may come to the front.",
-    "Использовать системную ссылку Zotero. Окно может выйти на передний план.",
+    "Zotero may open in the foreground.",
+    "Окно Zotero может выйти на передний план.",
   ],
   style: ["Citation style", "Стиль цитирования"],
+  formatGroup: ["Citations and Word", "Цитирование и Word"],
+  workflowGroup: ["Editor and Zotero", "Редактор и Zotero"],
+  wordHelp: [
+    "How do I update citations in Word?",
+    "Как обновить ссылки в Word?",
+  ],
   template: ["Word template", "Шаблон Word"],
   cover: ["Cover page", "Титульный лист"],
   appendix: ["Appendix", "Приложение"],
@@ -82,8 +88,8 @@ const messages = {
   none: ["None", "Без файла"],
   catalog: ["Local Zotero catalog", "Локальный каталог Zotero"],
   catalogHint: [
-    " · checked every minute. Zotero handles cloud sync for the active profile.",
-    " · проверка каждую минуту. Облачная синхронизация выполняется в самом Zotero для открытого профиля.",
+    "Local changes are checked every minute. Zotero handles cloud sync.",
+    "Проверка раз в минуту. За синхронизацию с облаком отвечает Zotero.",
   ],
   refresh: ["Refresh", "Обновить"],
   thisNote: ["This note", "Эта заметка"],
@@ -96,8 +102,8 @@ const messages = {
   inherit: ["Vault defaults · ", "Общие · "],
   unavailable: ["Unavailable · ", "Недоступно · "],
   propertiesHint: [
-    "Changes are saved in the note properties. Choose “Vault defaults” to use the vault settings again.",
-    "Изменения сохраняются в свойствах заметки. Выберите «Общие», чтобы снова использовать настройки хранилища.",
+    "Only this note changes. Select “Vault defaults” in either list to restore the default.",
+    "Изменения действуют только здесь. Чтобы вернуть настройку хранилища, выберите «Общие» в нужном списке.",
   ],
   liveHint: [
     "Live citations require the same style in Zotero. In Word, choose Zotero → Refresh.",

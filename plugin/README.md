@@ -6,18 +6,26 @@ Read Zotero papers beside your draft. Select a passage to insert a quote with it
 
 ![Note with a quotation, selected text in the HTML reader and the Zotero collection tree](../docs/preview-en.png)
 
-*Example workspace with fictional papers. [Russian interface in dark mode](../docs/preview-ru.png).*
+*Fictional papers · [Full size](../docs/preview-en.png) · [Russian interface in dark mode](../docs/preview-ru.png)*
 
 ## Installation and updates
 
 Use Windows, Obsidian Desktop 1.15.1 or later and a local Zotero library. Open Zotero once and download the attachments you need. The standard release exports DOCX without a separate Pandoc installation.
 
-Choose one method.
+In **Settings → Community plugins → Browse**, search for **ZotWrite**. If it appears, select **Install** and then **Enable**.
 
-- **BRAT** — select **Add beta plugin**, enter `NixWrk/obsidian-zotwrite` and choose the latest release.
-- **Manual** — close Obsidian and create `.obsidian/plugins/zotwrite/` inside your vault. Save [main.js](https://github.com/NixWrk/obsidian-zotwrite/releases/latest/download/main.js), [manifest.json](https://github.com/NixWrk/obsidian-zotwrite/releases/latest/download/manifest.json) and [styles.css](https://github.com/NixWrk/obsidian-zotwrite/releases/latest/download/styles.css) there. For updates, replace only those files. Keep `data.json` for settings and citation key history.
+<details>
+<summary>Can’t find ZotWrite? Install the three release files manually</summary>
 
-Enable **ZotWrite** in **Settings → Community plugins**. The status bar shows library and item counts when indexing finishes. The interface follows Obsidian’s language (Russian or English, with English as the fallback). The citation style is independent.
+1. Close Obsidian. Create `.obsidian/plugins/zotwrite/` inside your vault.
+2. Save all three files in that folder — [main.js](https://github.com/NixWrk/obsidian-zotwrite/releases/latest/download/main.js) · [manifest.json](https://github.com/NixWrk/obsidian-zotwrite/releases/latest/download/manifest.json) · [styles.css](https://github.com/NixWrk/obsidian-zotwrite/releases/latest/download/styles.css).
+3. Reopen Obsidian and enable **ZotWrite** under **Settings → Community plugins**.
+
+To update manually, replace those three files. Keep `data.json` for your settings and citation key history.
+
+</details>
+
+The status bar shows library and item counts when indexing finishes. The interface follows Obsidian’s language (Russian or English, with English as the fallback). The citation style is independent.
 
 ## Write and cite
 
@@ -45,7 +53,18 @@ Use **Quick search in a dialog** from the command palette or assign shortcuts in
 
 ## Settings and sync
 
-The sliders button shows the current style when space permits. Click it for **This note** and **Vault defaults**. Choose a CSL style from Zotero, your vault or the bundled numeric GOST R 7.0.5–2008 style. A note can override the style and Word template. Choose **Vault defaults** to inherit them again. Style changes update the preview, bibliography and source panel. Export a new copy to update a previously generated DOCX.
+Click the sliders on the note toolbar. The button shows the current style when space permits.
+
+**This note** changes the citation style and Word template for the named note. Select **Vault defaults** in either list to restore that setting. Changes are saved in the note properties.
+
+<img src="../docs/settings-en.png" alt="Example note using the vault’s numeric GOST style and default Word template" width="500">
+
+**Vault defaults** has two sections.
+
+- **Citations and Word** — choose a CSL style from Zotero, your vault or the bundled numeric GOST R 7.0.5–2008 style. Set a Word template, cover page and appendix here.
+- **Editor and Zotero** — show or hide the toolbar, configure startup and refresh the local catalog.
+
+Hover over a dropdown to see the full style name or file path. Style changes update the preview, bibliography and source panel. Export a new copy to update a previously generated DOCX.
 
 The refresh button next to search rereads the local catalog. To open Zotero on startup, enable **Open Zotero at startup** in vault defaults. The system URI handler may bring Zotero to the foreground. This option is off by default.
 

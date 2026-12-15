@@ -228,39 +228,45 @@ function fileOption(
   };
   add(value);
   let current = value;
+  const select = (path: string) => {
+    d.setValue(path);
+    d.selectEl.title = d.selectEl.selectedOptions[0]?.text ?? "";
+  };
   const apply = async (path: string) => {
     add(path);
-    d.setValue(path);
+    select(path);
     d.setDisabled(true);
     try {
       await change(path);
       current = path;
     } catch (e) {
-      d.setValue(current);
+      select(current);
       p.warn(e);
     } finally {
       d.setDisabled(false);
     }
   };
-  d.addOption(":pick", t("chooseFile"))
-    .setValue(value)
-    .onChange((path) => {
-      if (path !== ":pick") return void apply(path);
-      d.setValue(current);
-      new PickFile(p, ext, (choice) => void apply(choice)).open();
-    });
+  d.addOption(":pick", t("chooseFile"));
+  select(value);
+  d.onChange((path) => {
+    if (path !== ":pick") return void apply(path);
+    select(current);
+    new PickFile(p, ext, (choice) => void apply(choice)).open();
+  });
 }
 
 export function globalDefinitions(p: ZotWrite) {
-  const rows: (Omit<SettingDefinitionRender, "render"> & {
+  type Row = Omit<SettingDefinitionRender, "render"> & {
     render: (setting: Setting) => void;
-  })[] = [];
+  };
+  const formatting: Row[] = [];
+  const workflow: Row[] = [];
   const toggle = (
     name: string,
     key: "openOnStart" | "toolbar",
     desc: string,
   ) => {
-    rows.push({
+    workflow.push({
       name,
       desc,
       id: key,
@@ -283,11 +289,11 @@ export function globalDefinitions(p: ZotWrite) {
     ["before", t("cover")],
     ["after", t("appendix")],
   ] as const) {
-    rows.push({
+    formatting.push({
       name,
       id: key,
       render(setting) {
-        setting.addDropdown((d) => {
+        setting.setClass("zs-dropdown").addDropdown((d) => {
           d.addOption(
             "",
             key === "csl"
@@ -324,25 +330,50 @@ export function globalDefinitions(p: ZotWrite) {
       },
     });
   }
-  rows.push({
+  workflow.push({
     name: t("catalog"),
     id: "catalog",
     desc: t("catalogHint"),
     render(setting) {
-      setting
-        .setDesc(p.statusEl.getText() + t("catalogHint"))
-        .addButton((b) =>
-          b.setButtonText(t("refresh")).onClick(() => p.actions.reload()),
-        );
+      const status = () =>
+        setting.setDesc(p.statusEl.getText() + " · " + t("catalogHint"));
+      status();
+      setting.addButton((b) =>
+        b.setButtonText(t("refresh")).onClick(async () => {
+          b.setDisabled(true);
+          try {
+            await p.actions.reload();
+            status();
+          } finally {
+            b.setDisabled(false);
+          }
+        }),
+      );
     },
   });
-  return rows;
+  return [
+    {
+      type: "group" as const,
+      id: "formatting",
+      heading: t("formatGroup"),
+      items: formatting,
+    },
+    {
+      type: "group" as const,
+      id: "workflow",
+      heading: t("workflowGroup"),
+      items: workflow,
+    },
+  ];
 }
 function globalOptions(root: HTMLElement, p: ZotWrite) {
-  for (const row of globalDefinitions(p)) {
-    const setting = new Setting(root).setName(row.name);
-    if (row.desc) setting.setDesc(row.desc);
-    row.render(setting);
+  for (const group of globalDefinitions(p)) {
+    new Setting(root).setName(group.heading).setHeading();
+    for (const row of group.items) {
+      const setting = new Setting(root).setName(row.name);
+      if (row.desc) setting.setDesc(row.desc);
+      row.render(setting);
+    }
   }
 }
 export class Preferences extends Modal {
@@ -371,7 +402,13 @@ export class Preferences extends Modal {
         attr: { "aria-pressed": String(global === value) },
       });
       tab.disabled = !file && !value;
-      tab.onclick = () => this.draw(value);
+      tab.onclick = () => {
+        if (global === value) return;
+        this.draw(value);
+        root
+          .querySelector<HTMLButtonElement>('.zs-tabs [aria-pressed="true"]')
+          ?.focus();
+      };
     }
     if (global || !file) {
       globalOptions(root, p);
@@ -383,7 +420,12 @@ export class Preferences extends Modal {
       );
       return;
     }
-    root.createEl("h3", { text: file.basename });
+    root.createDiv({
+      cls: "zs-note-name",
+      text: file.basename,
+      attr: { title: file.path },
+    });
+    root.createEl("p", { cls: "zs-meta", text: t("propertiesHint") });
     const meta: Record<string, unknown> =
       this.app.metadataCache.getFileCache(file)?.frontmatter || {};
     const choices = p.styles.choices();
@@ -395,7 +437,7 @@ export class Preferences extends Modal {
       const inherited = style
         ? choices.get(base || baseStyle) || base
         : base || t("defaultChoice");
-      const field = new Setting(root).setName(title);
+      const field = new Setting(root).setName(title).setClass("zs-dropdown");
       const current = meta[key];
       if (current !== undefined && typeof current !== "string") {
         field.setDesc(t("complex"));
@@ -421,14 +463,9 @@ export class Preferences extends Modal {
         });
       });
     }
-    root.createEl("p", {
-      cls: "zs-meta",
-      text: t("propertiesHint"),
-    });
-    root.createEl("p", {
-      cls: "zs-meta",
-      text: t("liveHint"),
-    });
+    const help = root.createEl("details", { cls: "zs-word-help" });
+    help.createEl("summary", { text: t("wordHelp") });
+    help.createEl("p", { cls: "zs-meta", text: t("liveHint") });
     new Setting(root).addButton((b) =>
       b
         .setButtonText(t("done"))
