@@ -1,9 +1,4 @@
-import { Platform } from "obsidian";
-const { inflateRawSync } = (() => {
-  if (!Platform.isDesktopApp) throw Error("Desktop API required");
-  const { inflateRawSync } = require("node:zlib") as typeof import("node:zlib");
-  return { inflateRawSync };
-})();
+import { desktop } from "./desktop";
 
 // The optional local Pandoc build adds its worker, Lua filter and WASM.
 type Asset =
@@ -20,5 +15,5 @@ type Asset =
 declare function scienceAssets(): Record<Asset, string>;
 
 export function asset(name: Asset) {
-  return inflateRawSync(Buffer.from(scienceAssets()[name], "base64"));
+  return desktop().inflateRawSync(Buffer.from(scienceAssets()[name], "base64"));
 }

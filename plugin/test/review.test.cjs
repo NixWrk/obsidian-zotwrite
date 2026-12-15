@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const { JSDOM, ResourceLoader } = require("jsdom");
 const api = require("../dist/api.cjs");
+test.before(api.initDesktop);
 
 test("reader reconstructs only safe elements, without fetching article resources", () => {
   const requests = [];

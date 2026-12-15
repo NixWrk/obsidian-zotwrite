@@ -23,6 +23,9 @@ function build(entry, outfile, platform = "node", footer = "") {
     outfile,
     bundle: true,
     target: "es2022",
+    // Obsidian evaluates main.js as CommonJS. Resolve dynamic imports via
+    // its desktop loader only when the guarded branch actually executes.
+    supported: platform === "node" ? { "dynamic-import": false } : {},
     platform,
     format: platform === "node" ? "cjs" : "iife",
     external:

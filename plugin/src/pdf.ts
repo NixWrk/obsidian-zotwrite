@@ -1,17 +1,11 @@
-import { Platform } from "obsidian";
-const { createHash } = (() => {
-  if (!Platform.isDesktopApp) throw Error("Desktop API required");
-  const { createHash } = require("node:crypto") as typeof import("node:crypto");
-  return { createHash };
-})();
 import { t } from "./i18n";
 import { loadPdfJs } from "obsidian";
-import { readPdf, pdfStat } from "./catalog";
+import { hash, readPdf, pdfStat } from "./catalog";
 import { pageText, type Index } from "./match";
 import type { Attachment } from "./model";
 export async function openPdf(f: Attachment, expectedHash?: string) {
   const data = new Uint8Array(await readPdf(f));
-  const digest = createHash("sha256").update(data).digest("hex");
+  const digest = hash(data);
   if (expectedHash && digest !== expectedHash) throw Error(t("mapMismatch"));
   const js = (await loadPdfJs()) as typeof import("pdfjs-dist");
   const task = js.getDocument({

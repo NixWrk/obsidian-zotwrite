@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { JSDOM } = require("jsdom");
 const api = require("../dist/api.cjs");
+test.before(api.initDesktop);
 const { buildSync } = require("esbuild");
 const vm = require("node:vm");
 

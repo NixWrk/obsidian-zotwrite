@@ -1,41 +1,10 @@
-import { Platform } from "obsidian";
+import { desktop } from "./desktop";
 import { t } from "./i18n";
-const {
-  existsSync,
-  readFileSync,
-  statSync,
-  readFile,
-  readdir,
-  stat,
-  path,
-  homedir,
-  createHash,
-} = (() => {
-  if (!Platform.isDesktopApp) throw Error("Desktop API required");
-  const { existsSync, readFileSync, statSync } =
-    require("node:fs") as typeof import("node:fs");
-  const { readFile, readdir, stat } =
-    require("node:fs/promises") as typeof import("node:fs/promises");
-  const path = require("node:path") as typeof import("node:path");
-  const { homedir } = require("node:os") as typeof import("node:os");
-  const { createHash } = require("node:crypto") as typeof import("node:crypto");
-  return {
-    existsSync,
-    readFileSync,
-    statSync,
-    readFile,
-    readdir,
-    stat,
-    path,
-    homedir,
-    createHash,
-  };
-})();
 import { parse } from "ini";
 
 import type { Attachment, Item, Catalog, CslRecord } from "./model";
-export const hash = (s: string | Buffer) =>
-  createHash("sha256").update(s).digest("hex");
+export const hash = (s: string | Uint8Array) =>
+  desktop().createHash("sha256").update(s).digest("hex");
 type Profile = {
   name: string;
   home: string;
@@ -43,9 +12,9 @@ type Profile = {
   linked: string;
   primary: boolean;
 };
-export function profiles(
-  folder = path.join(process.env.APPDATA || homedir(), "Zotero", "Zotero"),
-) {
+export function profiles(folder?: string) {
+  const { path, homedir, readFileSync, existsSync } = desktop();
+  folder ??= path.join(process.env.APPDATA || homedir(), "Zotero", "Zotero");
   const sections: Record<string, unknown> = parse(
     readFileSync(path.join(folder, "profiles.ini"), "utf8").replace(
       /^\uFEFF/,
@@ -100,7 +69,11 @@ export function profiles(
 // External paths come from the local Zotero profile and catalog. Views and
 // protocol handlers select attachments by key, never by a supplied file path.
 function attachmentKind(file: string) {
-  if (!path.isAbsolute(file) || /^[/\\]{2}/.test(file) || file.includes("\0"))
+  if (
+    !desktop().path.isAbsolute(file) ||
+    /^[/\\]{2}/.test(file) ||
+    file.includes("\0")
+  )
     return;
   if (
     process.platform === "win32" &&
@@ -116,15 +89,16 @@ function attachmentPath(file: Attachment, kind: Attachment["kind"]) {
   return file.path;
 }
 export async function readHtml(file: Attachment) {
-  return readFile(attachmentPath(file, "html"), "utf8");
+  return desktop().readFile(attachmentPath(file, "html"), "utf8");
 }
 export async function readPdf(file: Attachment) {
-  return readFile(attachmentPath(file, "pdf"));
+  return desktop().readFile(attachmentPath(file, "pdf"));
 }
 export async function pdfStat(file: Attachment) {
-  return stat(attachmentPath(file, "pdf"));
+  return desktop().stat(attachmentPath(file, "pdf"));
 }
 export async function* installedStyles() {
+  const { path, readdir, readFile } = desktop();
   let roots: Profile[];
   try {
     roots = profiles();
@@ -149,7 +123,7 @@ export async function* installedStyles() {
 function fingerprint(db: string) {
   return ["", "-wal", "-journal"]
     .map((ext) => {
-      const s = statSync(db + ext, { throwIfNoEntry: false });
+      const s = desktop().statSync(db + ext, { throwIfNoEntry: false });
       return s ? [s.size, s.mtimeMs].join(":") : "";
     })
     .join("|");
@@ -211,6 +185,7 @@ export function snapshot(db: Buffer, wal: Buffer) {
   return db;
 }
 function readDb(file: string) {
+  const { existsSync, readFileSync } = desktop();
   const before = fingerprint(file);
   if (existsSync(file + "-journal")) throw Error(t("busy"));
   const db = readFileSync(file),
@@ -423,6 +398,7 @@ export async function scan(
   preferred = "",
   folder?: string,
 ): Promise<Catalog | null> {
+  const { path, existsSync } = desktop();
   const ps = profiles(folder);
   const stamp = hash(
     JSON.stringify(

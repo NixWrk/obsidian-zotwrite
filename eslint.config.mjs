@@ -1,5 +1,20 @@
 import obsidian from "eslint-plugin-obsidianmd";
 
+const sharedSyntax = [
+  "error",
+  {
+    selector:
+      "CallExpression[callee.property.name=/^(createElement|createDocumentFragment)$/]",
+    message:
+      "Use Obsidian’s createEl, createDiv, createSpan or createFragment helpers.",
+  },
+  {
+    selector:
+      "AssignmentExpression[left.property.name=/^(innerHTML|outerHTML)$/]",
+    message: "Build article DOM from safe nodes.",
+  },
+];
+
 export default [
   ...obsidian.configs.recommended,
   {
@@ -11,56 +26,31 @@ export default [
       },
     },
     rules: {
-      "no-restricted-syntax": [
-        "error",
-        {
-          selector:
-            "CallExpression[callee.property.name=/^(createElement|createDocumentFragment)$/]",
-          message:
-            "Use Obsidian’s createEl, createDiv, createSpan or createFragment helpers.",
-        },
-        {
-          selector:
-            "AssignmentExpression[left.property.name=/^(innerHTML|outerHTML)$/]",
-          message: "Build article DOM from safe nodes.",
-        },
-      ],
-      "no-restricted-imports": [
-        "error",
-        {
-          paths: [
-            {
-              name: "node:fs",
-              allowImportNames: ["existsSync", "readFileSync", "statSync"],
-            },
-            {
-              name: "node:fs/promises",
-              allowImportNames: ["readFile", "stat", "readdir"],
-            },
-            { name: "fs", message: "Use the read-only imports from node:fs." },
-            {
-              name: "fs/promises",
-              message: "Use the read-only imports from node:fs/promises.",
-            },
-          ],
-        },
-      ],
+      "@typescript-eslint/no-require-imports": "error",
+      "obsidianmd/no-nodejs-modules": "error",
+      "no-restricted-syntax": sharedSyntax,
     },
   },
   {
     files: ["plugin/src/*.ts", "plugin/src/*.js"],
-    ignores: ["plugin/src/catalog.ts"],
+    ignores: ["plugin/src/desktop.ts"],
     rules: {
       "no-restricted-imports": [
         "error",
         {
           patterns: [
             {
-              group: ["fs", "fs/*", "node:fs", "node:fs/*"],
-              message:
-                "Use the read-only Zotero catalog helpers or the Obsidian vault API.",
+              group: ["node:*", "fs", "fs/*"],
+              message: "Use the guarded desktop helpers.",
             },
           ],
+        },
+      ],
+      "no-restricted-syntax": [
+        ...sharedSyntax,
+        {
+          selector: "ImportExpression[source.value=/^(node:|fs$|fs\\/)/]",
+          message: "Load Node modules only in desktop.ts.",
         },
       ],
     },

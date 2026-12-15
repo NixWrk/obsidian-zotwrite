@@ -1,3 +1,4 @@
+export { initDesktop } from "../src/desktop";
 export * from "../src/catalog";
 export * from "../src/research";
 export * from "../src/manuscript";

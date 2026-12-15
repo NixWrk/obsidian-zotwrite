@@ -1,4 +1,3 @@
-import { Platform } from "obsidian";
 import { paint, region, alongside, htmlMaterial } from "./material";
 import { saveClip, highlights } from "./desk";
 import { cslTitle, workInfo } from "./work";
@@ -9,12 +8,7 @@ import {
   WorkspaceLeaf,
   Notice,
 } from "obsidian";
-import { readHtml } from "./catalog";
-const { createHash } = (() => {
-  if (!Platform.isDesktopApp) throw Error("Desktop API required");
-  const { createHash } = require("node:crypto") as typeof import("node:crypto");
-  return { createHash };
-})();
+import { hash, readHtml } from "./catalog";
 import { type Item, type Clip, type Mark, versionLabels, clean } from "./model";
 import { renderHtml, serialize, offsets, highlight, linkNumbers } from "./html";
 import {
@@ -159,7 +153,7 @@ export class Reader extends ItemView {
         mark = {
           ...mark,
           html: "1",
-          digest: createHash("sha256").update(raw).digest("hex").slice(0, 20),
+          digest: hash(raw).slice(0, 20),
         };
         draw = async () => {
           article.style.fontSize = zoom + "em";

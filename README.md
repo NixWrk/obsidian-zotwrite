@@ -45,7 +45,7 @@ Drag a title from the library into your note to cite a paper. In Live Preview, *
 
 Open **Research** in the library sidebar to save a search, compare papers or find highlights across your sources. In the reader, **Read side by side** links matching translated paragraphs. Click a paragraph, then **Show in PDF**. Use **Capture region** for a figure or **Figures and tables** for an embedded HTML table.
 
-On mobile, use a [portable bibliography](plugin/README.md#offline-bibliography) created on desktop. It supports offline search, citation insertion and reading view. Mobile support in 0.11.0 is experimental.
+On mobile, use a [portable bibliography](plugin/README.md#offline-bibliography) created on desktop. It supports offline search, citation insertion and reading view. Mobile support is experimental.
 
 ## Prepare a manuscript
 

@@ -1,1 +1,1 @@
-exports.Platform = { isDesktopApp: true };
+exports.Platform = { isDesktop: true, isDesktopApp: true };

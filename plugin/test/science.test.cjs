@@ -4,6 +4,7 @@ const test = require("node:test"),
 const { JSDOM } = require("jsdom"),
   { unzipSync } = require("fflate"),
   api = require("../dist/api.cjs");
+test.before(api.initDesktop);
 const item = {
   cite: "example",
   aliases: [],

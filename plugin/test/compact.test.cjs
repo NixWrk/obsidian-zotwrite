@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const { JSDOM } = require("jsdom");
 const { unzipSync } = require("fflate");
 const api = require("../dist/api.cjs");
+test.before(api.initDesktop);
 const { window } = new JSDOM();
 global.DOMParser = window.DOMParser;
 global.XMLSerializer = window.XMLSerializer;

@@ -1,13 +1,8 @@
-import { Platform } from "obsidian";
+import { desktop } from "./desktop";
 import { t } from "./i18n";
 import { formatGroup } from "./locator";
 import { parse } from "./citations";
 import type { Item } from "./model";
-const { pathToFileURL } = (() => {
-  if (!Platform.isDesktopApp) throw Error("Desktop API required");
-  const { pathToFileURL } = require("node:url") as typeof import("node:url");
-  return { pathToFileURL };
-})();
 export type Profile = "delivery" | "local" | "editing";
 export function wordInput(
   markdown: string,
@@ -91,6 +86,7 @@ export function wordInput(
     },
   );
   if (profile === "local") {
+    const { pathToFileURL } = desktop();
     text = text.replace(
       /obsidian:\/\/(?:zotwrite|science|zotlit)-fragment\?[^)\s]+/g,
       (url, pos: number) => {

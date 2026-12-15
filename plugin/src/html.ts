@@ -1,12 +1,7 @@
-import { Platform } from "obsidian";
+import { desktop } from "./desktop";
 import { parseArticle, articleNode, displayTag } from "./article-dom";
 import { readMap } from "./source-map";
 import katex from "katex";
-const { gunzipSync } = (() => {
-  if (!Platform.isDesktopApp) throw Error("Desktop API required");
-  const { gunzipSync } = require("node:zlib") as typeof import("node:zlib");
-  return { gunzipSync };
-})();
 import { esc, link, fold, type Mark } from "./model";
 export function formula(src: string) {
   const s = src.trim();
@@ -97,9 +92,11 @@ export function renderHtml(root: HTMLElement, source: string, fileKey: string) {
           try {
             img.src =
               "data:image/svg+xml;base64," +
-              gunzipSync(Buffer.from(data.split(",")[1], "base64"), {
-                maxOutputLength: 16 * 1024 * 1024,
-              }).toString("base64");
+              desktop()
+                .gunzipSync(Buffer.from(data.split(",")[1], "base64"), {
+                  maxOutputLength: 16 * 1024 * 1024,
+                })
+                .toString("base64");
           } catch {
             parent.append(img.alt);
             return;

@@ -9,6 +9,7 @@ import { checkNote, previewWord, insertObject } from "./review";
 import { CitationEditor, atCursor, reviewKeys } from "./edit-citation";
 import { cslTitle, workInfo, details } from "./work";
 import { LibraryView, LIBRARY } from "./sidebar";
+import { initDesktop } from "./desktop";
 import { asset } from "./assets";
 import { t, setLanguage, language } from "./i18n";
 import {
@@ -223,6 +224,7 @@ export default class ZotWrite extends Plugin {
     const { workspace: w, vault } = this.app;
     if (!(vault.adapter instanceof FileSystemAdapter))
       throw Error(t("localVault"));
+    await initDesktop();
     this.restoreSettings(await this.loadData());
     this.styles = new Styles(this.app);
     await this.styles.discover();

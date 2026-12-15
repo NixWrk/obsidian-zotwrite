@@ -3,37 +3,113 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs"),
   path = require("node:path"),
-  Module = require("node:module");
+  vm = require("node:vm");
 const { JSDOM } = require("jsdom");
-const { window } = new JSDOM();
+const { window } = new JSDOM("<!doctype html>");
 const doc = window.document;
 const api = require("../dist/api.cjs");
 const pdfjs = () => import("pdfjs-dist/legacy/build/pdf.mjs");
-function loadPlugin() {
-  const original = Module._load;
+function bundle(Platform, imports) {
   const host = new Proxy(
-    { Platform: { isDesktopApp: true }, loadPdfJs: pdfjs },
+    {
+      Platform,
+      loadPdfJs: pdfjs,
+      getLanguage: () => "en",
+      FileSystemAdapter: class {},
+    },
     { get: (target, key) => target[key] || class {} },
   );
-  try {
-    Module._load = function (name, ...args) {
-      if (name === "obsidian") return host;
-      return original.call(this, name, ...args);
-    };
-    return require("../dist/zotwrite/main.js").default;
-  } finally {
-    Module._load = original;
-  }
+  const module = { exports: {} };
+  vm.runInNewContext(fs.readFileSync("dist/zotwrite/main.js", "utf8"), {
+    module,
+    require(key) {
+      if (key === "obsidian") return host;
+      imports.push(key);
+      return require(key);
+    },
+    window,
+    document: doc,
+    console,
+    Buffer,
+    URL,
+    URLSearchParams,
+    TextEncoder,
+    TextDecoder,
+    Blob,
+    crypto,
+    atob,
+    DOMParser: window.DOMParser,
+    process: { env: { APPDATA: path.resolve("dist/empty-profile") } },
+  });
+  return { Plugin: module.exports.default, host };
 }
-test("production bundle loads without Pandoc or a shell", () => {
-  const Plugin = loadPlugin();
-  assert.equal(typeof Plugin.prototype.insert, "function");
+
+test("the desktop layout alone cannot enable Node APIs", async () => {
+  for (const flags of [{ isDesktop: true }, { isDesktopApp: true }, {}]) {
+    const imports = [];
+    const { Plugin } = bundle(flags, imports);
+    await Promise.resolve();
+    assert.equal(typeof Plugin.prototype.onload, "function");
+    assert.equal(Plugin.prototype.insert, undefined);
+    assert.deepEqual(imports, []);
+  }
+});
+
+const imports = [];
+const { Plugin, host } = bundle(
+  { isDesktop: true, isDesktopApp: true },
+  imports,
+);
+async function startDesktop() {
+  const p = new Plugin();
+  const noop = () => {};
+  p.app = {
+    workspace: { containerEl: doc.body, on: noop, onLayoutReady: noop },
+    vault: {
+      adapter: new host.FileSystemAdapter(),
+      on: noop,
+      getName: () => "Test",
+    },
+    metadataCache: { on: noop },
+  };
+  p.loadData = async () => null;
+  for (const method of [
+    "registerEvent",
+    "registerView",
+    "addRibbonIcon",
+    "registerEditorExtension",
+    "registerDomEvent",
+    "registerMarkdownPostProcessor",
+    "registerEditorSuggest",
+    "addSettingTab",
+    "registerObsidianProtocolHandler",
+    "addCommand",
+    "register",
+  ])
+    p[method] = noop;
+  p.addStatusBarItem = () => ({ setText: noop, addClass: noop });
+  p.registerInterval = (id) => window.clearInterval(id);
+  await p.onload();
+  return p;
+}
+
+test("desktop loads Node only at startup and can decompress its bundled resources", async () => {
+  assert.deepEqual(
+    imports.filter((key) => key.startsWith("node:")),
+    [],
+  );
+  const plugin = await startDesktop();
+  assert.ok(imports.includes("node:fs"));
+  assert.ok(imports.includes("node:zlib"));
+  assert.ok(
+    plugin.template.equals(fs.readFileSync("resources/reference.docx")),
+  );
+  assert.equal(typeof plugin.insert, "function");
+  assert.ok(!imports.includes("child_process"));
 });
 if (process.env.ZOTWRITE_FIXTURE)
   test("insert updates a note with HTML and verified PDF links using the production bundle", async () => {
-    const Plugin = loadPlugin();
-    const plugin = new Plugin();
-    plugin.app = { vault: { getName: () => "Test" } };
+    const plugin = await startDesktop();
     const files = ["ru.html", "original.html", "source.pdf"].map((name, i) => ({
       path: path.join(process.env.ZOTWRITE_FIXTURE, name),
       kind: i === 2 ? "pdf" : "html",
@@ -116,7 +192,6 @@ if (process.env.ZOTWRITE_FIXTURE)
   });
 
 test("clean installation and settings from 0.8.2 and 0.9.0 retain templates, keys and note links", () => {
-  const Plugin = loadPlugin();
   for (const old of [
     null,
     {
@@ -134,9 +209,9 @@ test("clean installation and settings from 0.8.2 and 0.9.0 retain templates, key
     const plugin = new Plugin();
     plugin.restoreSettings(old);
     for (const [k, v] of Object.entries(old || {}))
-      assert.deepEqual(plugin.settings[k], v);
+      assert.deepEqual(structuredClone(plugin.settings[k]), v);
     for (const k of ["marks", "searches", "journals", "portableLibraries"])
-      assert.deepEqual(plugin.settings[k], []);
+      assert.deepEqual(structuredClone(plugin.settings[k]), []);
     const a = { cite: "current", identity: "abc", aliases: [] };
     api.preserveKeys([a], plugin.settings.history);
     if (old) assert.equal(api.bind([a]).get("old"), a);
