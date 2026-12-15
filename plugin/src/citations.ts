@@ -1,4 +1,4 @@
-import { parseEntry, type Entry } from "./locator";
+import { citeOptions, parseEntry, type Entry } from "./locator";
 import { t } from "./i18n";
 import CSL from "citeproc";
 import type { Item } from "./model";
@@ -10,27 +10,53 @@ export type Citation = {
   pages: string[];
   entries: Entry[];
 };
-export function parse(text: string) {
+export function visible(text: string) {
   const hidden = (s: string) => s.replace(/[^\n]/g, " ");
-  const body = text
+  return text
     .replace(/^---\r?\n[\s\S]*?\n(?:---|\.\.\.)(?=\r?\n|$)/, hidden)
     .replace(
       /^(?:[ \t]*)(\x60{3,}|~{3,})[^\n]*\n[\s\S]*?^\s*\1\s*$|<!--[\s\S]*?-->|%%[\s\S]*?%%|\x60+[^\n\x60]*\x60+|\$\$[\s\S]*?\$\$|\$[^$\n]+\$|\\./gm,
       hidden,
     );
+}
+export function parse(text: string) {
+  const body = visible(text);
   const found: Citation[] = [];
-  for (const m of body.matchAll(/\[@[^[\]\n]+\]/gu)) {
-    const raw = text.slice(m.index, m.index + m[0].length);
-    if (raw !== m[0]) continue;
-    const entries = raw
-      .slice(1, -1)
-      .split(/\s*;\s*/)
-      .map(parseEntry);
-    if (!entries.every((entry): entry is Entry => !!entry)) continue;
+  for (const m of body.matchAll(
+    /\[[^[\]\n]*@[^[\]\n]*\]|(?<![\p{L}\d_@/\\:.+-])@([\p{L}\d_][\p{L}\d_:.+-]*)(?:[ \t]+\[([^[\]\n]+)\])?/gu,
+  )) {
+    const start = m.index;
+    let raw = text.slice(start, start + m[0].length);
+    if (
+      raw !== m[0] ||
+      body[start - 1] === "[" ||
+      body[start + raw.length] === "(" ||
+      body[start + raw.length] === "]"
+    )
+      continue;
+    const entries: Entry[] = [];
+    if (m[1]) {
+      const key = m[1].replace(/[.:]+$/, "");
+      if (!m[2]) raw = "@" + key;
+      const tail = m[2];
+      let entry = parseEntry("@" + key + (tail ? ", " + tail : ""));
+      if (tail && (!entry || !entry.value))
+        entry = parseEntry("@" + key + " " + tail);
+      if (!entry) continue;
+      entries.push({ ...entry, mode: "author" });
+    } else {
+      const parts = raw
+        .slice(1, -1)
+        .split(/\s*;\s*/)
+        .map(parseEntry);
+      if (!parts.every((e): e is Entry => !!e)) continue;
+      entries.push(...parts);
+    }
+    if (entries.some((e) => /^(fig|tbl|eq):/.test(e.key))) continue;
     found.push({
-      from: m.index,
-      to: m.index + m[0].length,
-      raw: m[0],
+      from: start,
+      to: m.index + raw.length,
+      raw,
       entries,
       keys: entries.map((x) => x.key),
       pages: entries.map((x) => x.value),
@@ -63,11 +89,48 @@ export function keyChanges(text: string, items: Map<string, Item>) {
   }
   return changes;
 }
+export function authorText(
+  c: Citation,
+  items: Map<string, Item>,
+  lang: string,
+) {
+  if (c.entries[0]?.mode !== "author") return "";
+  const rec = items.get(c.keys[0])?.csl;
+  const people = rec?.author?.length ? rec.author : rec?.editor || [];
+  const names = people
+    .map((a) => {
+      if (
+        a.family &&
+        a.given &&
+        people.some(
+          (other) =>
+            other !== a && other.family === a.family && other.given !== a.given,
+        )
+      ) {
+        const initials = a.given
+          .split(/[.\s-]+/u)
+          .filter(Boolean)
+          .map((part) => part.charAt(0) + ".")
+          .join(" ");
+        return initials + " " + a.family;
+      }
+      return a.literal || a.family || a.given;
+    })
+    .filter(Boolean);
+  const en = lang === "en-US";
+  return (
+    (names.length > 2
+      ? names[0] + (en ? " et al." : " и др.")
+      : names.join(en ? " and " : " и ") || rec?.title || c.keys[0]) + " "
+  );
+}
 export function renderCitations(
   cites: Citation[],
   items: Map<string, Item>,
   style: string,
   locale: string,
+  lang = "ru-RU",
+  noteIndex?: Map<Citation, number>,
 ) {
   const ids = [
     ...new Set(
@@ -86,7 +149,7 @@ export function renderCitations(
       retrieveItem: (key: string) => ({ ...items.get(key)!.csl }),
     },
     style,
-    "ru-RU",
+    lang,
     true,
   );
   engine.setOutputFormat("text");
@@ -94,16 +157,18 @@ export function renderCitations(
   const valid = cites.filter((c) => c.keys.every((k) => items.has(k)));
   const clusters = valid.map((c, i) => ({
     citationID: "z" + i,
-    properties: { noteIndex: 0 },
+    properties: { noteIndex: noteIndex?.get(c) || 0 },
     citationItems: c.keys.map((k, j) => ({
       id: items.get(k)!.cite,
-      ...(c.pages[j] ? { locator: c.pages[j], label: c.entries[j].kind } : {}),
+      ...citeOptions(c.entries[j]),
     })),
   }));
   if (clusters.length) {
     const rendered = engine.rebuildProcessorState(clusters, "text");
-    for (const [id, , value] of rendered)
-      labels.set(valid[Number(id.slice(1))].raw, value.trim());
+    for (const [id, , value] of rendered) {
+      const c = valid[Number(id.slice(1))];
+      labels.set(c.raw, authorText(c, items, lang) + value.trim());
+    }
   }
   const bib = engine.makeBibliography();
   if (bib)

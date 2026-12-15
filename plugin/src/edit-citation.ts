@@ -1,3 +1,9 @@
+import {
+  footnotes,
+  moveCitation,
+  placementAt,
+  type Placement,
+} from "./manuscript";
 import { Modal, Notice, setIcon, type MarkdownView } from "obsidian";
 import type ZotWrite from "./main";
 import { keyChanges, parse, refsSuffix, type Citation } from "./citations";
@@ -16,7 +22,13 @@ export function atCursor(view: MarkdownView) {
   const editor = view.editor;
   const from = editor.posToOffset(editor.getCursor("from")),
     to = editor.posToOffset(editor.getCursor("to"));
-  return parse(editor.getValue()).find((c) => c.from <= from && c.to >= to);
+  const text = editor.getValue();
+  const groups = parse(text);
+  const found = groups.find((c) => c.from <= from && c.to >= to);
+  if (found || !text.includes("[^")) return found;
+  for (const n of footnotes(text).values())
+    if (n.refs.some((pos) => pos <= from && to <= pos + n.id.length + 3))
+      return groups.find((c) => c.from >= n.from && c.to <= n.to);
 }
 
 function commitTarget(p: ZotWrite, view: MarkdownView) {
@@ -75,6 +87,7 @@ export class CitationEditor extends Modal {
   private entries: Entry[];
   private current: () => boolean;
   private start: number;
+  private placement: Placement;
   constructor(
     private p: ZotWrite,
     private view: MarkdownView,
@@ -85,6 +98,8 @@ export class CitationEditor extends Modal {
     this.start =
       cite?.from ?? view.editor.posToOffset(view.editor.getCursor("to"));
     this.current = commitTarget(p, view);
+    this.placement =
+      placementAt(view.editor.getValue(), this.start)?.kind || "inline";
   }
   onOpen() {
     this.setTitle(this.cite ? t("editCitation") : t("composeCitation"));
@@ -94,6 +109,17 @@ export class CitationEditor extends Modal {
   private draw(focusIndex?: number) {
     const root = this.contentEl;
     root.empty();
+    const where = root.createEl("label", {
+      cls: "zs-place",
+      text: t("placement"),
+    });
+    const pick = where.createEl("select");
+    for (const place of ["inline", "footnote", "endnote"] as const)
+      pick.createEl("option", { text: t(place), value: place });
+    pick.value = this.placement;
+    pick.onchange = () => {
+      this.placement = pick.value as Placement;
+    };
     const group = root.createDiv("zs-edit-group");
     const inputs: HTMLInputElement[] = [];
     const move = (i: number, j: number) => {
@@ -124,7 +150,7 @@ export class CitationEditor extends Modal {
       const input = tools.createEl("input", {
         type: "text",
         placeholder: t("optionalRange"),
-        attr: { "aria-label": t("locatorValue"), maxlength: "64" },
+        attr: { "aria-label": t("locatorValue"), maxlength: "160" },
       });
       inputs.push(input);
       input.value = e.value;
@@ -137,6 +163,44 @@ export class CitationEditor extends Modal {
           event.preventDefault();
           this.apply();
         }
+      };
+      const extra = row.createEl("details", { cls: "zs-cite-extra" });
+      extra.open = !!(e.prefix || e.mode || e.suffix);
+      extra.createEl("summary", { text: t("citeExtras") });
+      const mode = extra.createEl("select", {
+        attr: { "aria-label": t("authorMode") },
+      });
+      for (const [value, title] of [
+        ["", t("normalAuthor")],
+        ["suppress", t("hideAuthor")],
+        ["author", t("inlineAuthor")],
+      ]) {
+        const opt = mode.createEl("option", { value, text: title });
+        opt.disabled = value === "author" && this.entries.length !== 1;
+      }
+      mode.value = e.mode || "";
+      const before = extra.createEl("input", {
+        type: "text",
+        placeholder: t("prefixText"),
+        value: e.prefix || "",
+        attr: { "aria-label": t("prefixText") },
+      });
+      const after = extra.createEl("input", {
+        type: "text",
+        placeholder: t("suffixText"),
+        value: e.suffix || "",
+        attr: { "aria-label": t("suffixText") },
+      });
+      before.disabled = e.mode === "author";
+      mode.onchange = () => {
+        e.mode = (mode.value || undefined) as Entry["mode"];
+        before.disabled = e.mode === "author";
+      };
+      before.oninput = () => {
+        e.prefix = before.value.trim();
+      };
+      after.oninput = () => {
+        e.suffix = after.value.trim();
       };
       const action = (
         icon: string,
@@ -221,6 +285,20 @@ export class CitationEditor extends Modal {
   }
   private apply() {
     if (!this.entries.length) return;
+    if (
+      this.entries.some(
+        (e) => e.mode === "author" && (this.entries.length !== 1 || e.prefix),
+      )
+    ) {
+      new Notice(t("singleAuthor"));
+      return;
+    }
+    for (const entry of this.entries) {
+      if (/[;@[\]\r\n]/.test((entry.prefix || "") + (entry.suffix || ""))) {
+        new Notice(t("affixError"));
+        return;
+      }
+    }
     const invalid = this.entries.findIndex(
       (e) => e.value && !validLocation(e.value),
     );
@@ -243,15 +321,34 @@ export class CitationEditor extends Modal {
       from = this.start,
       to = this.cite?.to ?? from;
     const suffix = refsSuffix(text);
-    const changes = [{ from, to, insert }];
-    if (suffix)
-      changes.push({ from: text.length, to: text.length, insert: suffix });
-    editor.cm.dispatch({
-      userEvent: "zotwrite.citation",
-      changes,
-      selection: { anchor: from + insert.length },
-      scrollIntoView: true,
-    });
+    const parsed = parse(insert)[0];
+    if (
+      !parsed ||
+      parsed.raw !== insert ||
+      parsed.entries.some(
+        (e, i) =>
+          e.value !== this.entries[i].value ||
+          e.suffix !== (this.entries[i].suffix || undefined),
+      )
+    ) {
+      new Notice(t("invalidAffix"));
+      return;
+    }
+    try {
+      const changes = moveCitation(text, from, to, insert, this.placement);
+      if (suffix)
+        changes.push({ from: text.length, to: text.length, insert: suffix });
+      changes.sort((a, b) => a.from - b.from);
+      editor.cm.dispatch({
+        userEvent: "zotwrite.citation",
+        changes,
+        selection: { anchor: changes[0].from + changes[0].insert.length },
+        scrollIntoView: true,
+      });
+    } catch (error) {
+      this.p.warn(error);
+      return;
+    }
     this.close();
     editor.focus();
   }

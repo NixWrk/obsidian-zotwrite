@@ -24,6 +24,7 @@ import {
 } from "@codemirror/view";
 import { type Item, versionLabels, hasFragment } from "./model";
 import type ZotWrite from "./main";
+import { objects, objectText } from "./manuscript";
 import { parse, keyChanges } from "./citations";
 import { reviewKeys } from "./edit-citation";
 import {
@@ -539,6 +540,40 @@ class CiteWidget extends WidgetType {
     return !this.missing;
   }
 }
+class ObjectWidget extends WidgetType {
+  constructor(
+    private label: string,
+    private target?: number,
+  ) {
+    super();
+  }
+  eq(other: ObjectWidget) {
+    return this.label === other.label && this.target === other.target;
+  }
+  toDOM(view: EditorView) {
+    const el = view.dom.ownerDocument.adoptNode(
+      createSpan({ text: this.label, cls: "zs-object-number" }),
+    );
+    if (this.target !== undefined) {
+      const anchor = this.target;
+      el.addClass("zs-source-link");
+      el.tabIndex = 0;
+      el.setAttribute("role", "link");
+      const go = () => {
+        view.dispatch({ selection: { anchor }, scrollIntoView: true });
+        view.focus();
+      };
+      el.onclick = go;
+      el.onkeydown = (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          go();
+        }
+      };
+    }
+    return el;
+  }
+}
 export function live(plugin: ZotWrite) {
   function build(view: EditorView) {
     if (!view.state.field(editorLivePreviewField, false) || !plugin.catalog)
@@ -548,27 +583,50 @@ export function live(plugin: ZotWrite) {
         body,
         view.state.field(editorInfoField, false)?.file,
       );
+    const en =
+      plugin.journal(view.state.field(editorInfoField, false)?.file).lang ===
+      "en-US";
+    const refs = objects(body)
+      .marks.filter(
+        (m) =>
+          m.target &&
+          !view.state.selection.ranges.some(
+            (s) => s.from < m.to && s.to > m.from,
+          ),
+      )
+      .map((m) =>
+        Decoration.replace({
+          widget: new ObjectWidget(
+            objectText(m, en),
+            m.ref ? m.target?.from : undefined,
+          ),
+        }).range(m.from, m.to),
+      );
     return Decoration.set(
-      parse(body)
-        .filter(
-          (c) =>
-            !view.state.selection.ranges.some(
-              (s) => s.from < c.to && s.to > c.from,
-            ),
-        )
-        .map((c) => {
-          const value = labels.get(c.raw);
-          return Decoration.replace({
-            widget: new CiteWidget(
-              value || c.raw,
-              !value,
-              c.from,
-              c.raw,
-              c.keys,
-              plugin,
-            ),
-          }).range(c.from, c.to);
-        }),
+      [
+        ...refs,
+        ...parse(body)
+          .filter(
+            (c) =>
+              !view.state.selection.ranges.some(
+                (s) => s.from < c.to && s.to > c.from,
+              ),
+          )
+          .map((c) => {
+            const value = labels.get(c.raw);
+            return Decoration.replace({
+              widget: new CiteWidget(
+                value || c.raw,
+                !value,
+                c.from,
+                c.raw,
+                c.keys,
+                plugin,
+              ),
+            }).range(c.from, c.to);
+          }),
+      ],
+      true,
     );
   }
   return [

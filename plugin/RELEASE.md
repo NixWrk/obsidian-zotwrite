@@ -1,13 +1,15 @@
 ## English
 
-- Drag a title from your library into a note or choose **Insert a citation or group**. Right-click or **Shift+click** a citation to edit the group.
-- Set a page range, chapter, section, paragraph, figure, table, volume or appendix for each mention. Live Zotero fields in Word retain the locator type.
-- Preview former citation keys before updating the current note. Undo all replacements in one step.
-- Use dependent journal styles when the parent CSL is installed locally in Zotero.
+- Choose a journal profile for a note or the vault. Each profile includes a CSL style, language, Word template and checks.
+- Jump from the report to the citation and return to the original position.
+- Put the author in the sentence, omit repeated names, add context and cite separate page ranges.
+- Move citations and comments between the text, footnotes and endnotes. Export live Zotero fields in Word notes.
+- Use **#** for numbered figures, tables and equations. Preview the DOCX content before saving.
 
 ## Русский
 
-- Перетащите название статьи в заметку или нажмите **Вставить ссылку или группу**. Чтобы изменить состав группы, щёлкните по ссылке правой кнопкой или с зажатым **Shift**.
-- У каждого упоминания можно указать страницу или диапазон, главу, раздел, параграф, рисунок, таблицу, том или приложение. Живые поля Zotero в Word сохраняют тип указателя.
-- Перед обновлением прежних ключей в текущей заметке можно проверить список замен. Все замены отменяются одним действием.
-- Можно выбрать зависимый стиль журнала, если его родительский CSL установлен в Zotero.
+- Выбирайте профиль журнала для статьи или хранилища. В профиль входят CSL, язык, шаблон DOCX и требования к источникам.
+- Переходите из отчёта к проблемной ссылке и возвращайтесь к месту работы.
+- Указывайте автора в предложении, скрывайте повторяющиеся фамилии, добавляйте пояснения и раздельные диапазоны страниц.
+- Переносите ссылки вместе с комментариями между текстом, подстрочными и концевыми сносками. Живые поля Zotero сохраняются в сносках Word.
+- Ставьте номера и перекрёстные ссылки кнопкой **#**. Проверяйте содержимое DOCX перед сохранением.

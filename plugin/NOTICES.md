@@ -1,5 +1,5 @@
 ZotWrite — AGPL-3.0-or-later. See LICENSE. The distribution includes third-party notices at the end of main.js. Local builds also produce ThirdParty.txt.
-CSL default.csl and publication.csl adapted from Dmitriy Rybakov’s numeric GOST style (group delimiters, locator labels and publication formatting), ru.xml by Alexei Kouprianov and CSL contributors (CC BY-SA 3.0, credits in each file).
+CSL default.csl and publication.csl adapted from Dmitriy Rybakov’s numeric GOST style (group delimiters, locator labels and publication formatting), ru.xml by Alexei Kouprianov and CSL contributors, en.xml by Andrew Dunning, Sebastian Karcher and CSL contributors (https://github.com/citation-style-language/locales/blob/master/locales-en-US.xml) (CC BY-SA 3.0, credits in each file).
 Word reference derived from Pandoc default. Optional local build only — Pandoc WASM 3.10 via pandoc-wasm 1.1.0, GPL, source https://github.com/jgm/pandoc/tree/3.10
 The standard release embeds sql.js 1.13.0 (MIT, https://github.com/sql-js/sql.js), dist/sql-wasm.wasm, for offline SQLite queries. SHA-256 of the uncompressed binary is 0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73.
 HTML article parsing uses parse5 (MIT), https://github.com/inikulin/parse5.

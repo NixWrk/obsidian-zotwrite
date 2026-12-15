@@ -40,7 +40,7 @@ test("vault defaults group related controls and refresh the visible counts", asy
     );
     assert.equal(
       format.items.map((r) => r.id).join(),
-      "csl,template,before,after",
+      "journal,csl,template,before,after",
     );
     assert.equal(
       workflow.items.map((r) => r.id).join(),

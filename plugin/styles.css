@@ -949,3 +949,64 @@
 .zs-edit-actions {
   justify-content: flex-end;
 }
+
+.zs-place, .zs-return, .zs-journal-setting .setting-item-control {
+  display:flex;
+  align-items:center;
+  gap: var(--size-4-2);
+  flex-wrap:wrap;
+}
+.zs-place {
+  justify-content:space-between;
+  margin: 0 0 var(--size-4-3);
+}
+.zs-cite-extra {
+  font-size:var(--font-ui-small);
+  color:var(--text-muted);
+  margin-block:var(--size-4-2);
+}
+.zs-cite-extra summary, .zs-report summary {
+  cursor:pointer;
+}
+.zs-cite-extra input,.zs-cite-extra select{
+  width:100%;
+  margin-top:var(--size-4-1);
+}
+.zs-journal-setting select,.zs-place input{max-width: min(230px, 100%);}
+.zs-report details {margin-bottom:var(--size-4-3);}
+button.zs-review-row{
+  width:100%;
+  height:auto;
+  display:flex;
+  justify-content:flex-start;
+  white-space:normal;
+  text-align:left;
+  padding:var(--size-4-2);
+  gap:var(--size-4-2);
+  margin-block:var(--size-4-1);
+  overflow-wrap:anywhere;
+}
+.zs-review-row .zs-meta{flex-shrink:0;}
+.zs-return {
+  position:absolute;
+  z-index:var(--layer-popover);
+  bottom:var(--size-4-6);
+  right:var(--size-4-4);
+  padding:var(--size-4-2);
+  background:var(--background-secondary);
+  box-shadow:var(--shadow-s);
+  border-radius:var(--radius-m);
+}
+.zs-doc-preview {
+  max-height:50vh;
+  overflow:auto;
+  color:var(--text-normal);
+  font-family:var(--font-text);
+  background:var(--background-primary);
+  padding:var(--size-4-5);
+  border:1px solid var(--background-modifier-border);
+  border-radius:var(--radius-s);
+  overflow-wrap:anywhere;
+}
+.zs-doc-preview p {white-space:pre-wrap;line-height:1.55;}
+.zs-doc-preview .zs-bib-line {font-size:0.9em;}

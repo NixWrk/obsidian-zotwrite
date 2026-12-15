@@ -1,4 +1,4 @@
-export function zoteroPrefs(style: string) {
+export function zoteroPrefs(style: string, lang = "ru-RU") {
   const metadata: Record<string, string> = {};
   // Zotero reads the document preferences in numbered Word properties.
   const id =
@@ -12,7 +12,9 @@ export function zoteroPrefs(style: string) {
       session +
       '"/><style id="' +
       id +
-      '" locale="ru-RU" hasBibliography="1" bibliographyStyleHasBeenSet="0"/><prefs><pref name="fieldType" value="Field"/><pref name="delayCitationUpdates" value="false"/></prefs></data>';
+      '" locale="' +
+      (lang === "en-US" ? "en-US" : "ru-RU") +
+      '" hasBibliography="1" bibliographyStyleHasBeenSet="0"/><prefs><pref name="fieldType" value="Field"/><pref name="delayCitationUpdates" value="false"/></prefs></data>';
     for (let i = 0; i < prefs.length; i += 255)
       metadata["ZOTERO_PREF_" + (1 + i / 255)] = prefs.slice(i, i + 255);
   }

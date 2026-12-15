@@ -10,6 +10,7 @@ export function wordInput(
   profile: Profile,
   keepLinks = false,
   publicationPunctuation = profile === "delivery",
+  lang = "ru-RU",
 ) {
   const cites = parse(markdown),
     keys = [...new Set(cites.flatMap((c) => c.keys))];
@@ -38,6 +39,10 @@ export function wordInput(
           ? ""
           : (separator || "") + label;
       },
+    );
+    text = text.replace(
+      /\[([^\]\n]*)\]\((?:obsidian|zotero):\/\/[^)\n]*\)/gi,
+      "$1",
     );
     const citationOffsets = new Set(parse(text).map((c) => c.from));
     // Keep the citation with the quoted paragraph, including a numbered equation.
@@ -120,6 +125,7 @@ export function wordInput(
   const unique = [...new Map(records.map((a) => [a.cite, a])).values()];
   return {
     text,
+    lang,
     refs: unique.map((a) => a.csl),
     live:
       profile === "editing"

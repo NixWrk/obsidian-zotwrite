@@ -78,11 +78,29 @@ The refresh button next to search rereads the local catalog. To open Zotero on s
 2. In Live Preview, right-click or **Shift+click** the citation to edit it. A regular click opens the paper. From the keyboard, put the cursor in the citation and run **Insert a citation or group** from the command palette.
 3. Search by author, title or DOI. Choose a locator type and number or range for each work. Use the arrows to reorder sources. A journal style may apply its own sort order.
 
-For example, `[@lane2025, fig. 2; @park2024, pp. 12–15]` points to a figure in one paper and pages in another. Cite the same paper again with a different locator. In a publication DOCX, separate numbers in a semicolon-separated numeric group link to their respective entries. A collapsed range or author–year group links to the first work.
+For example, `[@lane2025, fig. 2; @park2024, pp. 12–15]` points to a figure in one paper and pages in another. Cite the same paper again with a different locator. In a publication DOCX, separate numbers in a semicolon-separated numeric group link to their respective entries. Distinct author–year entries separated by semicolons also get individual links when they can be matched unambiguously. Collapsed ranges and ambiguous groups link to the first work.
 
 If Zotero keys change, run **Update keys in this note** and review the replacements before applying them. The command skips code and ambiguous aliases. Undo all replacements with one **Ctrl+Z**.
 
 For a dependent journal style, install both the journal style and its parent in Zotero. ZotWrite reads the local parent rules and preserves the journal style identifier in Word fields.
+
+### Authors, locators and notes
+
+Open **Author and surrounding text** in the citation editor. **Author in text** works with a single source, for example `@lane2025 [pp. 12–15, 20]`. The name becomes ordinary prose in Word and the year or number remains in the live field. Choose **Omit author** if the sentence already names the author. A citation with both a prefix and suffix can look like `[see -@lane2025, p. 12, 16–18, for comparison]`.
+
+Choose **Place citation** to move a citation between the text, a footnote and an endnote. Place the cursor on the note marker and click the quote button to edit it. Moving a note back carries its comment along. A note with multiple markers cannot be moved. ZotWrite uses Markdown footnotes and reserves `[^zw-e-1]` and similar IDs for Word endnotes. Other named notes become footnotes. Nested notes and code blocks inside notes are unsupported.
+
+## Journal profiles
+
+1. Open the sliders for the current note or vault and select **+** beside **Journal profile**. Choose a name, language, CSL, DOCX template and rules for DOIs, issue numbers, pages and web records. Editing a shared profile changes it for all notes that use it.
+2. Note properties `csl`, `lang` (en-US or ru-RU) and `reference-doc` override profile values. The note stores its selection in `zotwrite-journal`. Profiles live in the vault’s plugin data. Changing the language formats citations and numbered labels. The manuscript and headings stay as written.
+3. Choose **Check sources**. The report separates missing records, required metadata, optional fields, missing page locators and broken labels. Click a row to highlight the passage. Return to the report or the original position using the buttons below the text. Manually entered page numbers still need verification against the source.
+
+### Figures, tables and equations
+
+Use **#** to create a named number or insert a reference. Place `{#fig:method}` before a caption, `{#tbl:data}` before a table title or `{#eq:model}` after a display equation. Choose the caption from **#** to insert `[@fig:method]`. Live Preview numbers the labels and links to the caption. After reordering objects in Word, select the text and press F9 to update the SEQ and REF fields.
+
+In **Word**, check **Preview before saving** and choose a document type. Review the text, references and notes before writing the DOCX. The preview shows formula text and image placeholders. Check pagination and template layout in Word. Both builds use the built-in DOCX writer for advanced citation syntax, notes and numbering.
 
 ## Word export
 
@@ -147,7 +165,7 @@ Existing `obsidian://science-fragment` links still open. New links use `obsidian
 - See [access and privacy](../README.md#local-data-and-privacy) for the read-only access to Zotero files outside the vault and the user-triggered clipboard events.
 - Desktop Windows only. Registered Zotero profiles are detected locally. Keep `data.json` private. It contains key history and the primary profile path.
 - The HTML reader disables scripts, external images and site styles. It supports embedded images, tables and TeX formulas. There is no OCR. PDF search requires a text layer and direct selections are limited to one page.
-- Basic Pandoc keys and page locators are supported. Mobile, external bibliography-only workflows and Zotero annotation import are outside this release. Avoid enabling multiple handlers for legacy ZotLit links in the same vault.
+- Mobile, external bibliography-only workflows and Zotero annotation import are outside this release. Avoid enabling multiple handlers for legacy ZotLit links in the same vault.
 
 ## Development
 

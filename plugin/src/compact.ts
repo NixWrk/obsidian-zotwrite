@@ -1,7 +1,9 @@
+import { footnotes, objects, objectLabel, type NoteDef } from "./manuscript";
 import MarkdownIt, { type Token } from "markdown-it";
 import katex from "katex";
 import { mml2omml } from "mathml2omml";
-import { parse, renderCitations, type Citation } from "./citations";
+import { citeOptions } from "./locator";
+import { authorText, parse, renderCitations, type Citation } from "./citations";
 import type { Item } from "./model";
 import type { wordInput } from "./word";
 import { t } from "./i18n";
@@ -36,9 +38,10 @@ const run = (text: string, format = "") =>
   "</w:t></w:r>";
 const paragraph = (body: string, style = "BodyText") =>
   '<w:p><w:pPr><w:pStyle w:val="' + style + '"/></w:pPr>' + body + "</w:p>";
-function field(code: string, result: string) {
+function field(code: string, result: string, addin = true) {
   return (
-    '<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ADDIN ' +
+    '<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ' +
+    (addin ? "ADDIN " : "") +
     esc(code) +
     '</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>' +
     result +
@@ -51,6 +54,7 @@ function markdown(text: string) {
   md.validateLink = (url) =>
     /^(https?:|mailto:|obsidian:|zotero:|file:|#)/i.test(url) ||
     !url.includes(":");
+  const cache = new Map<string, Map<number, Citation>>();
   md.inline.ruler.before("escape", "zotwrite", (state, silent) => {
     const start = state.pos;
     const ch = state.src[start];
@@ -75,14 +79,33 @@ function markdown(text: string) {
       state.pos = end + delimiter.length;
       return true;
     }
-    if (ch !== "[" || state.src[start + 1] !== "@") return false;
-    const end = state.src.indexOf("]", start);
-    if (end < 0 || end >= state.posMax) return false;
-    const raw = state.src.slice(start, end + 1);
-    const cite = parse(raw)[0];
-    if (!cite || cite.raw !== raw) return false;
+    if (ch === "[" || ch === "{") {
+      const ref =
+        /^(?:\[\^([\p{L}\d_.-]+)\]|\{#((?:fig|tbl|eq):[\p{L}\d_.-]+)\}|\[@((?:fig|tbl|eq):[\p{L}\d_.-]+)\])/u.exec(
+          state.src.slice(start),
+        );
+      if (ref && start + ref[0].length <= state.posMax) {
+        if (!silent) {
+          const tok = state.push(
+            ref[1] ? "noteRef" : ref[2] ? "number" : "crossRef",
+            "",
+            0,
+          );
+          tok.content = ref[1] || ref[2] || ref[3];
+          tok.markup = ref[0];
+        }
+        state.pos += ref[0].length;
+        return true;
+      }
+    }
+    if (ch !== "[" && ch !== "@") return false;
+    if (!cache.has(state.src))
+      cache.set(state.src, new Map(parse(state.src).map((c) => [c.from, c])));
+    const cite = cache.get(state.src)!.get(start);
+    if (cite && cite.to > state.posMax) return false;
+    if (!cite) return false;
     if (!silent) state.push("citation", "", 0).meta = cite;
-    state.pos = end + 1;
+    state.pos = cite.to;
     return true;
   });
   return md.parse(text, {});
@@ -146,17 +169,62 @@ export async function compactDocx(input: Input) {
       else section.append(imported);
     }
   }
-  const tokens = markdown(text);
-  const cites = tokens.flatMap(
-    (x) =>
-      x.children
-        ?.filter((c) => c.type === "citation")
-        .map((c) => c.meta as Citation) || [],
-  );
+  const definitions = footnotes(text),
+    numbers = objects(text);
+  if (numbers.bad.length)
+    throw Error(
+      t("crossIssue") + " · " + numbers.bad.map((x) => x.key).join(", "),
+    );
+  let main = text;
+  for (const note of [...definitions.values()].reverse()) {
+    if (note.duplicate || !note.refs.length)
+      throw Error(t("notesInvalid") + " · " + note.id);
+    main = main.slice(0, note.from) + main.slice(note.to);
+  }
+  const tokens = markdown(main);
+  const cites: Citation[] = [];
+  const bodyTokens = new Map<string, Token[]>();
+  const noteIndex = new Map<Citation, number>();
+  let seq = 0;
+  for (const block of tokens)
+    for (const token of block.children || []) {
+      if (token.type === "citation") cites.push(token.meta as Citation);
+      if (token.type !== "noteRef") continue;
+      const note = definitions.get(token.content);
+      if (!note) throw Error(t("notesInvalid") + " · " + token.content);
+      const noteBlocks = markdown(note.body);
+      if (noteBlocks.some((x) => x.type === "code_block" || x.type === "fence"))
+        throw Error(t("notesInvalid") + " · " + note.id);
+      const inner = noteBlocks
+        .filter((x) => x.type === "inline")
+        .flatMap((x, i) =>
+          i
+            ? [{ type: "hardbreak" } as Token, ...(x.children || [])]
+            : x.children || [],
+        );
+      if (!inner.length || inner.some((x) => x.type === "noteRef"))
+        throw Error(t("notesInvalid") + " · " + note.id);
+      bodyTokens.set(token.content, inner);
+      seq++;
+      for (const node of inner)
+        if (node.type === "citation") {
+          cites.push(node.meta as Citation);
+          noteIndex.set(node.meta as Citation, seq);
+        }
+    }
+  for (const id of definitions.keys())
+    if (!bodyTokens.has(id)) throw Error(t("notesInvalid") + " · " + id);
   const items = new Map(
     input.refs.map((csl) => [csl.id as string, { cite: csl.id, csl } as Item]),
   );
-  const { labels, bibliography } = renderCitations(cites, items, style, locale);
+  const { labels, bibliography } = renderCitations(
+    cites,
+    items,
+    style,
+    locale,
+    input.lang,
+    noteIndex,
+  );
   const anchors = new Map(
     [...bibliography.keys()].map((key, i) => [key, "zw_ref_" + (i + 1)]),
   );
@@ -164,10 +232,18 @@ export async function compactDocx(input: Input) {
   const rels = parseXml(read(relPath), relPath);
   for (const rel of Array.from(rels.documentElement.children))
     if (rel.getAttribute("TargetMode") === "External") rel.remove();
+  const noteRelations = () =>
+    parseXml(
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>',
+      "note links",
+    );
+  const parts = { footnote: noteRelations(), endnote: noteRelations() };
+  let active: NoteDef["kind"] | undefined;
   let next = 0;
   function relationship(kind: string, target: string) {
-    const rel = rels.createElementNS(
-      rels.documentElement.namespaceURI,
+    const targetRels = active ? parts[active] : rels;
+    const rel = targetRels.createElementNS(
+      targetRels.documentElement.namespaceURI,
       "Relationship",
     );
     const id = "zw" + ++next;
@@ -179,11 +255,11 @@ export async function compactDocx(input: Input) {
     );
     rel.setAttribute("Target", target);
     if (kind === "hyperlink") rel.setAttribute("TargetMode", "External");
-    rels.documentElement.append(rel);
+    targetRels.documentElement.append(rel);
     return id;
   }
   if (live) {
-    const prefs = Object.entries(zoteroPrefs(style)).map(
+    const prefs = Object.entries(zoteroPrefs(style, input.lang)).map(
       ([k, v], i) =>
         '<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="' +
         (i + 2) +
@@ -202,7 +278,10 @@ export async function compactDocx(input: Input) {
     );
   }
   function citation(c: Citation) {
-    const formatted = labels.get(c.raw) || c.raw;
+    const author = authorText(c, items, input.lang || "ru-RU");
+    const formatted = (labels.get(c.raw) || c.raw).slice(
+      live ? author.length : 0,
+    );
     const label = run(formatted);
     if (!live) {
       const linked = (text: string, anchor?: string) =>
@@ -216,12 +295,12 @@ export async function compactDocx(input: Input) {
       // Resolve bibliography numbers after CSL has sorted the group.
       if (
         c.keys.length > 1 &&
-        /^\[\d/.test(formatted) &&
+        formatted.startsWith("[") &&
         formatted.endsWith("]")
       ) {
         const parts = formatted.slice(1, -1).split(/;\s*/);
         const targets = parts.map((part) => {
-          const number = /^(\d+)(?:,|$)/.exec(part)?.[1];
+          const number = /^(?:[^\d]*?\s)?(\d+)(?:,|$)/.exec(part)?.[1];
           return c.keys
             .map((key) => anchors.get(key))
             .find((a) => a === "zw_ref_" + number);
@@ -237,6 +316,39 @@ export async function compactDocx(input: Input) {
             run("]")
           );
       }
+      if (
+        c.keys.length > 1 &&
+        formatted.startsWith("(") &&
+        formatted.endsWith(")")
+      ) {
+        const parts = formatted.slice(1, -1).split(/;\s*/);
+        const targets = parts.map((part) =>
+          c.keys.filter((key) => {
+            const rec = items.get(key)?.csl;
+            const family =
+              rec?.author?.[0]?.family || rec?.author?.[0]?.literal;
+            const year = rec?.issued?.["date-parts"]?.[0]?.[0];
+            return (
+              family &&
+              year &&
+              part.includes(family) &&
+              part.includes(String(year))
+            );
+          }),
+        );
+        if (
+          parts.length === c.keys.length &&
+          targets.every((keys) => keys.length === 1) &&
+          new Set(targets.flat()).size === parts.length
+        )
+          return (
+            run("(") +
+            parts
+              .map((part, i) => linked(part, anchors.get(targets[i][0])))
+              .join(run("; ")) +
+            run(")")
+          );
+      }
       return linked(formatted, anchors.get(c.keys[0]));
     }
     const citationItems = c.keys.map((key, i) => {
@@ -245,21 +357,22 @@ export async function compactDocx(input: Input) {
         id,
         uris: [uri],
         itemData: { ...data, id },
-        ...(c.pages[i]
-          ? { label: c.entries[i].kind, locator: c.pages[i] }
-          : {}),
+        ...citeOptions(c.entries[i]),
       };
     });
-    return field(
-      "ZOTERO_ITEM CSL_CITATION " +
-        JSON.stringify({
-          citationID: crypto.randomUUID().slice(0, 8),
-          properties: { noteIndex: 0 },
-          citationItems,
-          schema:
-            "https://github.com/citation-style-language/schema/raw/master/csl-citation.json",
-        }),
-      label,
+    return (
+      (author ? run(author) : "") +
+      field(
+        "ZOTERO_ITEM CSL_CITATION " +
+          JSON.stringify({
+            citationID: crypto.randomUUID().slice(0, 8),
+            properties: { noteIndex: noteIndex.get(c) || 0 },
+            citationItems,
+            schema:
+              "https://github.com/citation-style-language/schema/raw/master/csl-citation.json",
+          }),
+        label,
+      )
     );
   }
   function referenceText(key: string, title: string) {
@@ -360,13 +473,76 @@ export async function compactDocx(input: Input) {
       ' /></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>'
     );
   }
+  const notes = { footnote: [] as string[], endnote: [] as string[] };
+  const bookmarkIds = new Map(
+    [...numbers.map.keys()].map((k, i) => [k, bibliography.size + i + 1]),
+  );
+  function objectXml(tok: Token) {
+    const target = numbers.map.get(tok.content);
+    if (!target) throw Error(t("crossIssue") + " · " + tok.content);
+    const { kind, number, bookmark } = target;
+    const id = bookmarkIds.get(tok.content)!;
+    const ref = tok.type === "crossRef";
+    const title = objectLabel(kind, input.lang === "en-US");
+    const code = ref
+      ? "REF " + bookmark + " \\h"
+      : "SEQ ZW" + kind + " \\* ARABIC";
+    const value = field(code, run(String(number)), false);
+    const xml = ref
+      ? value
+      : '<w:bookmarkStart w:id="' +
+        id +
+        '" w:name="' +
+        bookmark +
+        '"/>' +
+        value +
+        '<w:bookmarkEnd w:id="' +
+        id +
+        '"/>';
+    return kind === "eq"
+      ? (ref ? run(title + " (") : run("(")) + xml + run(")")
+      : run(title + " ") + xml;
+  }
+  async function noteXml(tok: Token) {
+    const note = definitions.get(tok.content)!;
+    const kind = note.kind;
+    const n = notes[kind].length + 1;
+    active = kind;
+    const content = await inline(bodyTokens.get(tok.content)!);
+    active = undefined;
+    const mark = (suffix: string) =>
+      '<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:' +
+      kind +
+      suffix +
+      "/></w:r>";
+    notes[kind].push(
+      "<w:" +
+        kind +
+        ' w:id="' +
+        n +
+        '">' +
+        paragraph(
+          mark("Ref") + run(" ") + content,
+          kind === "footnote" ? "FootnoteText" : "EndnoteText",
+        ) +
+        "</w:" +
+        kind +
+        ">",
+    );
+    return mark('Reference w:id="' + n + '"');
+  }
   async function inline(tokens: Token[]) {
     let xml = "";
     const formats: string[] = [];
-    for (const tok of tokens) {
+    for (const [index, tok] of tokens.entries()) {
       switch (tok.type) {
         case "text":
-          xml += run(tok.content, formats.join(""));
+          xml += run(
+            tokens[index + 1]?.type === "noteRef"
+              ? tok.content.trimEnd()
+              : tok.content,
+            formats.join(""),
+          );
           break;
         case "em_open":
           formats.push("<w:i/>");
@@ -406,6 +582,13 @@ export async function compactDocx(input: Input) {
           break;
         case "image":
           xml += await image(tok);
+          break;
+        case "number":
+        case "crossRef":
+          xml += objectXml(tok);
+          break;
+        case "noteRef":
+          xml += await noteXml(tok);
           break;
         case "citation":
           xml += citation(tok.meta as Citation);
@@ -517,6 +700,61 @@ export async function compactDocx(input: Input) {
       new XMLSerializer().serializeToString(section) +
       "</w:body>",
   );
+  for (const kind of ["footnote", "endnote"] as const) {
+    const plural = kind + "s",
+      path = "word/" + plural + ".xml";
+    if (!notes[kind].length && !files.has(path)) continue;
+    if (
+      !Array.from(rels.documentElement.children).some((r) =>
+        r.getAttribute("Type")?.endsWith("/" + plural),
+      )
+    )
+      relationship(plural, plural + ".xml");
+    if (
+      !Array.from(types.documentElement.children).some(
+        (r) => r.getAttribute("PartName") === "/" + path,
+      )
+    ) {
+      const node = types.createElementNS(
+        types.documentElement.namespaceURI,
+        "Override",
+      );
+      node.setAttribute("PartName", "/" + path);
+      node.setAttribute(
+        "ContentType",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml." +
+          plural +
+          "+xml",
+      );
+      types.documentElement.append(node);
+    }
+    const separator = (id: number, type: string) =>
+      "<w:" +
+      kind +
+      ' w:id="' +
+      id +
+      '" w:type="' +
+      type +
+      '"><w:p><w:r><w:' +
+      type +
+      "/></w:r></w:p></w:" +
+      kind +
+      ">";
+    const head = read("word/document.xml")
+      .match(/<w:document\b[^>]*>/)?.[0]
+      .replace("<w:document", "<w:" + plural);
+    const part =
+      head +
+      separator(-1, "separator") +
+      separator(0, "continuationSeparator") +
+      notes[kind].join("") +
+      "</w:" +
+      plural +
+      ">";
+    parseXml(part, path);
+    put(path, part);
+    put("word/_rels/" + plural + ".xml.rels", serializeXml(parts[kind]));
+  }
   parseXml(xml, "word/document.xml");
   put("word/document.xml", xml);
   put(relPath, serializeXml(rels));

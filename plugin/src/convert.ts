@@ -20,7 +20,7 @@ export async function convert(data: Request) {
     "output-file": "result.docx",
     "reference-doc": "template.docx",
     metadata: {
-      lang: "ru-RU",
+      lang: data.lang || "ru-RU",
       "link-citations": true,
       "link-bibliography": true,
     },
@@ -31,7 +31,7 @@ export async function convert(data: Request) {
     ...data.images,
   };
   if (live) {
-    Object.assign(options.metadata, zoteroPrefs(style));
+    Object.assign(options.metadata, zoteroPrefs(style, data.lang));
     files["live.lua"] = lua;
     files["items.json"] = JSON.stringify(live);
   } else {

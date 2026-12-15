@@ -15,7 +15,8 @@ import {
 import { showPanel } from "@codemirror/view";
 import type ZotWrite from "./main";
 import { baseStyle, baseLabel } from "./styles";
-import { parse } from "./citations";
+import { audit, defaults, type Journal } from "./manuscript";
+import { insertObject } from "./review";
 import type { Profile } from "./word";
 
 function button(
@@ -108,6 +109,16 @@ export class Actions {
       },
       true,
     );
+    button(
+      bar,
+      "hash",
+      t("numberLabel"),
+      () => {
+        const v = this.p.note();
+        if (v) insertObject(this.p, v);
+      },
+      true,
+    );
     button(bar, "list-ordered", t("sources"), () => void this.sources());
     button(bar, "file-output", "Word", () => new WordExport(this.p).open());
     button(bar, "list-checks", t("check"), () => this.check(), true);
@@ -174,35 +185,42 @@ class WordExport extends Modal {
     }
     root.addClass("zs-settings");
     root.createDiv({ cls: "zs-note-name", text: view.file.basename });
-    const keys = new Set(parse(view.editor.getValue()).flatMap((c) => c.keys));
-    const records = new Set(Array.from(keys, (k) => p.items.get(k)));
-    const web: string[] = [],
-      incomplete: string[] = [],
-      missing: string[] = [];
-    for (const key of keys) if (!p.items.has(key)) missing.push(key);
-    for (const item of records) {
-      if (!item) continue;
-      const c = item.csl;
-      if (c.type === "webpage" || c.type === "post-weblog")
-        web.push(c.title || item.cite);
-      if (c.type === "article-journal") {
-        const fields: string[] = [];
-        if (!c["container-title"]) fields.push(t("journalField"));
-        if (!c.issued) fields.push(t("yearField"));
-        if (!(c.page || c["article-number"] || c.number))
-          fields.push(t("pagesField"));
-        if (fields.length)
-          incomplete.push((c.title || item.cite) + " — " + fields.join(", "));
-      }
-    }
-    for (const [label, rows] of [
-      [t("notFound").replace(/ · $/, ""), missing],
-      [t("webRecords"), web],
-      [t("incompleteRecords"), incomplete],
+    const journal = p.journal(view.file);
+    const report = audit(view.editor.getValue(), p.items, journal);
+    const summary = new Setting(root)
+      .setName(journal.name || t("journalMenu"))
+      .setDesc(
+        [journal.lang, journal.csl || baseLabel(), journal.template]
+          .filter(Boolean)
+          .join(" · "),
+      );
+    summary.addButton((b) =>
+      b
+        .setButtonText(t("showReport") + " · " + report.issues.length)
+        .onClick(() => {
+          this.close();
+          p.actions.check();
+        }),
+    );
+    if (journal.unknown)
+      root.createDiv({
+        cls: "zs-missing",
+        text: t("journalUnknown") + journal.unknown,
+      });
+    for (const key of [
+      "lostRecord",
+      "mandatory",
+      "unconfirmed",
+      "crossIssue",
+      "aliasIssue",
+      "recommended",
     ] as const) {
-      if (!rows.length) continue;
+      const rows = new Set(
+        report.issues.filter((i) => i.group === key).map((i) => i.detail),
+      );
+      if (!rows.size) continue;
       const info = root.createEl("details", { cls: "zs-word-help" });
-      info.createEl("summary", { text: label + " (" + rows.length + ")" });
+      info.createEl("summary", { text: t(key) + " (" + rows.size + ")" });
       const list = info.createEl("ul");
       for (const row of rows) list.createEl("li", { text: row });
     }
@@ -210,9 +228,17 @@ class WordExport extends Modal {
     const keep = label.createEl("input", { type: "checkbox" });
     label.createSpan({ text: t("keepLinks") });
     root.createEl("p", { cls: "zs-meta", text: t("keepHint") });
+    const previewLabel = root.createEl("label", { cls: "zs-keep-links" });
+    const preview = previewLabel.createEl("input", {
+      type: "checkbox",
+      cls: "zs-preview-check",
+    });
+    previewLabel.createSpan({ text: t("wordPreview") });
     const exportAs = (profile: Profile) => {
       this.close();
-      void p.exportWord(profile, keep.checked).catch((e) => p.warn(e));
+      void p
+        .exportWord(profile, keep.checked, preview.checked)
+        .catch((e) => p.warn(e));
     };
     new Setting(root).setDesc(t("publicationHint")).addButton((b) =>
       b
@@ -324,12 +350,202 @@ function fileOption(
   });
 }
 
+class JournalEditor extends Modal {
+  constructor(
+    private p: ZotWrite,
+    private commit: (id: string) => Promise<void>,
+    private profile?: Journal,
+  ) {
+    super(p.app);
+  }
+  onOpen() {
+    const root = this.contentEl,
+      p = this.p;
+    this.setTitle(t(this.profile ? "journalEdit" : "journalNew"));
+    const draft: Journal = this.profile
+      ? { ...this.profile }
+      : {
+          ...defaults(),
+          id: crypto.randomUUID(),
+          csl: p.settings.csl || baseStyle,
+          template: p.settings.template,
+        };
+    root.addClass("zs-settings");
+    new Setting(root).setName(t("journalName")).addText((a) =>
+      a.setValue(draft.name).onChange((v) => {
+        draft.name = v.trim();
+      }),
+    );
+    new Setting(root).setName(t("journalLang")).addDropdown((d) =>
+      d
+        .addOption("ru-RU", "Русский")
+        .addOption("en-US", "English")
+        .setValue(draft.lang)
+        .onChange((v) => {
+          draft.lang = v === "en-US" ? "en-US" : "ru-RU";
+        }),
+    );
+    const fields: DropdownComponent[] = [];
+    for (const key of ["csl", "template"] as const) {
+      const style = key === "csl";
+      new Setting(root)
+        .setClass("zs-dropdown")
+        .setName(t(style ? "style" : "template"))
+        .addDropdown((d) => {
+          fields.push(d);
+          if (style) {
+            for (const [id, title] of p.styles.choices())
+              d.addOption(id, title);
+          } else d.addOption("", t("defaultChoice"));
+          fileOption(p, d, style ? "csl" : "docx", draft[key], async (v) => {
+            if (style) await p.styles.load(v);
+            draft[key] = v;
+          });
+        });
+    }
+    for (const [key, title] of [
+      ["doi", "journalDoi"],
+      ["issue", "journalIssue"],
+      ["pages", "journalPages"],
+      ["web", "journalWeb"],
+    ] as const) {
+      new Setting(root).setName(t(title)).addToggle((a) =>
+        a.setValue(draft[key]).onChange((v) => {
+          draft[key] = v;
+        }),
+      );
+    }
+    root.createEl("p", { cls: "zs-meta", text: t("journalHint") });
+    const save = root.createEl("button", {
+      text: t("journalSave"),
+      cls: "mod-cta",
+    });
+    save.onclick = async () => {
+      draft.csl = fields[0].getValue();
+      draft.template = fields[1].getValue();
+      if (
+        !draft.name ||
+        p.settings.journals.some(
+          (j) =>
+            j.name.toLowerCase() === draft.name.toLowerCase() &&
+            j.id !== draft.id,
+        )
+      )
+        return void new Notice(t("journalUsed"));
+      save.disabled = true;
+      try {
+        await p.styles.load(draft.csl);
+        const list = p.settings.journals;
+        p.settings.journals = [...list.filter((j) => j.id !== draft.id), draft];
+        try {
+          await p.persist();
+        } catch (e) {
+          p.settings.journals = list;
+          throw e;
+        }
+        await this.commit(draft.id);
+        this.close();
+      } catch (e) {
+        save.disabled = false;
+        p.warn(e);
+      }
+    };
+  }
+}
+function journalRow(
+  p: ZotWrite,
+  row: Setting,
+  file?: TFile,
+  refresh?: (id: string) => void,
+  selected?: string,
+) {
+  const current: unknown =
+    selected ??
+    (file
+      ? p.app.metadataCache.getFileCache(file)?.frontmatter?.[
+          "zotwrite-journal"
+        ]
+      : p.settings.journal);
+  const profiles = p.settings.journals;
+  const inherited = profiles.find((j) => j.id === p.settings.journal);
+  let select: DropdownComponent;
+  const change = async (id: string) => {
+    if (file) {
+      const view = p.note();
+      if (view?.file === file) await view.save();
+      await p.app.fileManager.processFrontMatter(
+        file,
+        (m: Record<string, unknown>) => {
+          if (id) m["zotwrite-journal"] = id;
+          else delete m["zotwrite-journal"];
+        },
+      );
+    } else {
+      const old = p.settings.journal;
+      p.settings.journal = id;
+      try {
+        await p.persist();
+      } catch (e) {
+        p.settings.journal = old;
+        throw e;
+      }
+    }
+    p.update();
+    fill(id);
+    refresh?.(id);
+  };
+  const fill = (id: string) => {
+    select.selectEl.empty();
+    select.addOption(
+      "",
+      file
+        ? t("inherit") + (inherited?.name || t("defaultChoice"))
+        : t("defaultChoice"),
+    );
+    if (file) select.addOption("default", t("defaultChoice"));
+    for (const j of p.settings.journals) select.addOption(j.id, j.name);
+    if (id && id !== "default" && !p.settings.journals.some((j) => j.id === id))
+      select.addOption(id, t("journalUnknown") + id);
+    select.setValue(id);
+  };
+  row.setClass("zs-journal-setting").addDropdown((d) => {
+    select = d;
+    fill(typeof current === "string" ? current : "");
+    d.onChange((id) => void change(id).catch((e) => p.warn(e)));
+  });
+  row.addButton((b) =>
+    b
+      .setIcon("plus")
+      .setTooltip(t("journalNew"))
+      .onClick(() => new JournalEditor(p, change).open()),
+  );
+  row.addButton((b) =>
+    b
+      .setIcon("pencil")
+      .setTooltip(t("journalEdit"))
+      .onClick(() => {
+        const item = p.settings.journals.find(
+          (j) =>
+            j.id === (select.getValue() || (file ? p.settings.journal : "")),
+        );
+        new JournalEditor(p, change, item).open();
+      }),
+  );
+}
 export function globalDefinitions(p: ZotWrite) {
   type Row = Omit<SettingDefinitionRender, "render"> & {
     render: (setting: Setting) => void;
   };
   const formatting: Row[] = [];
   const workflow: Row[] = [];
+  formatting.push({
+    id: "journal",
+    name: t("journalMenu"),
+    desc: t("journalHint"),
+    render(row) {
+      journalRow(p, row);
+    },
+  });
   const toggle = (
     name: string,
     key: "openOnStart" | "toolbar",
@@ -454,7 +670,7 @@ export class Preferences extends Modal {
   onOpen() {
     this.draw(!this.file);
   }
-  draw(global: boolean) {
+  draw(global: boolean, selected?: string) {
     const root = this.contentEl,
       p = this.p,
       file = this.file;
@@ -497,10 +713,23 @@ export class Preferences extends Modal {
     root.createEl("p", { cls: "zs-meta", text: t("propertiesHint") });
     const meta: Record<string, unknown> =
       this.app.metadataCache.getFileCache(file)?.frontmatter || {};
+    journalRow(
+      p,
+      new Setting(root).setName(t("journalMenu")).setDesc(t("journalHint")),
+      file,
+      (id) => {
+        this.draw(false, id);
+      },
+      selected,
+    );
+    const active = p.settings.journals.find(
+      (j) =>
+        j.id === ((selected ?? meta["zotwrite-journal"]) || p.settings.journal),
+    );
     const choices = p.styles.choices();
     for (const [key, title, base] of [
-      ["csl", t("style"), p.settings.csl],
-      ["reference-doc", t("template"), p.settings.template],
+      ["csl", t("style"), active?.csl ?? p.settings.csl],
+      ["reference-doc", t("template"), active?.template ?? p.settings.template],
     ] as const) {
       const style = key === "csl";
       const inherited = style

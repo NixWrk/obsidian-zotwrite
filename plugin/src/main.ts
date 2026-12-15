@@ -1,3 +1,11 @@
+import {
+  journalFor,
+  objects,
+  objectText,
+  orderedCitations,
+  type Journal,
+} from "./manuscript";
+import { checkNote, previewWord, insertObject } from "./review";
 import { CitationEditor, atCursor, reviewKeys } from "./edit-citation";
 import { cslTitle, workInfo, details } from "./work";
 import { LibraryView, LIBRARY } from "./sidebar";
@@ -27,7 +35,6 @@ import {
 } from "./citations";
 import {
   link,
-  hasFragment,
   mdQuote,
   cite,
   type Catalog,
@@ -52,6 +59,8 @@ import { readZip } from "./vendor/system/zip";
 export default class ZotWrite extends Plugin {
   settings = {
     toolbar: true,
+    journal: "",
+    journals: [] as Journal[],
     openOnStart: false,
     csl: "",
     template: "",
@@ -86,6 +95,7 @@ export default class ZotWrite extends Plugin {
   custom = new Map<string, string>();
   refreshing = new Set<string>();
   locale = "";
+  english = "";
   template!: Buffer;
   timer = 0;
   memo?: { key: string; value: ReturnType<typeof renderCitations> };
@@ -128,13 +138,18 @@ export default class ZotWrite extends Plugin {
       this.style = await this.styles.load(baseStyle);
     }
     this.template = await read(this.settings.template);
+    this.english = asset("en.xml").toString("utf8");
     this.locale = asset("ru.xml").toString("utf8");
     this.memo = undefined;
   }
+  journal(file?: TFile | null) {
+    return journalFor(
+      this.settings,
+      file ? this.app.metadataCache.getFileCache(file)?.frontmatter || {} : {},
+    );
+  }
   styleKey(file?: TFile | null) {
-    const key: unknown =
-      file && this.app.metadataCache.getFileCache(file)?.frontmatter?.csl;
-    return typeof key === "string" && key ? key : this.settings.csl;
+    return this.journal(file).csl;
   }
   format(text: string, file?: TFile | null) {
     const name = this.styleKey(file);
@@ -158,15 +173,23 @@ export default class ZotWrite extends Plugin {
           });
       }
     }
-    const found = parse(text),
-      key = JSON.stringify([name, ...found.map((c) => c.raw)]);
+    const found = orderedCitations(text),
+      lang = this.journal(file).lang,
+      key = JSON.stringify([name, lang, ...found.map((c) => c.raw)]);
     if (this.memo?.key === key) return this.memo.value;
     let value = {
       labels: new Map<string, string>(),
       bibliography: new Map<string, string>(),
     };
     try {
-      if (style) value = renderCitations(found, this.items, style, this.locale);
+      if (style)
+        value = renderCitations(
+          found,
+          this.items,
+          style,
+          lang === "en-US" ? this.english : this.locale,
+          lang,
+        );
     } catch (e) {
       this.warn(t("cslError") + String(e));
     }
@@ -292,39 +315,17 @@ export default class ZotWrite extends Plugin {
       callback: () => void this.refresh(true),
     });
     this.actions.check = () => {
-      const text = this.note()?.editor.getValue();
-      if (!text) {
-        new Notice(this.note() ? t("noCites") : t("openNote"));
-        return;
-      }
-      const groups = parse(text);
-      if (!groups.length) {
-        new Notice(t("noCites"));
-        return;
-      }
-      const keys = new Set(groups.flatMap((g) => g.keys));
-      const lost = [...keys].filter((k) => !this.items.has(k));
-      const aliases = [...keys].filter(
-        (k) => this.items.has(k) && this.items.get(k)?.cite !== k,
-      );
-      const noPage = text
-        .split("\n")
-        .filter(
-          (l) =>
-            hasFragment(l) && parse(l).some((g) => g.pages.some((x) => !x)),
-        ).length;
-      new Notice(
-        [
-          t("cited") + keys.size,
-          t("noPages") + noPage,
-          lost.length ? t("notFound") + lost.join(", ") : t("allFound"),
-          aliases.length ? t("aliases") + aliases.join(", ") : "",
-        ]
-          .filter(Boolean)
-          .join("\n"),
-        9000,
-      );
+      const note = this.note();
+      if (!note?.file) return void new Notice(t("openNote"));
+      checkNote(this, note);
     };
+    this.addCommand({
+      id: "object-reference",
+      name: t("numberLabel"),
+      editorCallback: (_, view) => {
+        if (view instanceof MarkdownView) insertObject(this, view);
+      },
+    });
     this.addCommand({
       id: "check",
       name: t("checkCommand"),
@@ -353,7 +354,11 @@ export default class ZotWrite extends Plugin {
     const changed = new WeakMap<TFile, string>();
     this.registerEvent(
       this.app.metadataCache.on("changed", (file, _data, cache) => {
-        const key = String(cache.frontmatter?.csl || "");
+        const key = JSON.stringify([
+          cache.frontmatter?.csl,
+          cache.frontmatter?.lang,
+          cache.frontmatter?.["zotwrite-journal"],
+        ]);
         if (
           (changed.get(file) ?? "") !== key ||
           (!changed.has(file) &&
@@ -444,9 +449,13 @@ export default class ZotWrite extends Plugin {
     this.registerMarkdownPostProcessor(async (el, ctx) => {
       const file = vault.getAbstractFileByPath(ctx.sourcePath);
       if (!(file instanceof TFile) || !this.catalog) return;
-      const { labels, bibliography } = this.format(
-        await vault.cachedRead(file),
-        file,
+      const markdown = await vault.cachedRead(file);
+      const { labels, bibliography } = this.format(markdown, file);
+      const objectLabels = new Map(
+        objects(markdown).marks.map((m) => [
+          m.raw,
+          objectText(m, this.journal(file).lang === "en-US"),
+        ]),
       );
       for (const p of el.querySelectorAll("p"))
         if (/^:::\s*\{#refs\}\s*:::$/.test(p.textContent?.trim() || "")) {
@@ -465,15 +474,22 @@ export default class ZotWrite extends Plugin {
           !walker.currentNode.parentElement?.closest(
             "code,pre,a,.math,.zs-source-link",
           ) &&
-          walker.currentNode.textContent?.includes("[@")
+          /[@{]/.test(walker.currentNode.textContent || "")
         )
           nodes.push(walker.currentNode as Text);
       for (const node of nodes)
-        for (const c of parse(node.data).reverse()) {
-          const label = labels.get(c.raw);
+        for (const c of [...parse(node.data), ...objects(node.data).marks].sort(
+          (a, b) => b.from - a.from,
+        )) {
+          const label =
+            "keys" in c ? labels.get(c.raw) : objectLabels.get(c.raw);
           if (!label) continue;
           const hit = node.splitText(c.from);
           hit.splitText(c.to - c.from);
+          if (!("keys" in c)) {
+            hit.data = label;
+            continue;
+          }
           const a = el.ownerDocument.adoptNode(createEl("a", { text: label }));
           this.citationLink(a, c.keys);
           hit.replaceWith(a);
@@ -909,16 +925,20 @@ export default class ZotWrite extends Plugin {
     };
     void enrich().catch((e) => this.warn(e));
   }
-  async exportWord(profile: Profile, keepLinks = false) {
+  async exportWord(profile: Profile, keepLinks = false, preview = false) {
     if (this.exportBusy) throw Error(t("exportBusy"));
     this.exportBusy = true;
     try {
-      await this.writeWord(profile, keepLinks);
+      await this.writeWord(profile, keepLinks, preview);
     } finally {
       this.exportBusy = false;
     }
   }
-  private async writeWord(profile: Profile, keepLinks: boolean) {
+  private async writeWord(
+    profile: Profile,
+    keepLinks: boolean,
+    preview: boolean,
+  ) {
     const view = this.note();
     if (!view?.file) throw Error(t("openNote"));
     const file = view.file,
@@ -927,7 +947,8 @@ export default class ZotWrite extends Plugin {
     if (parse(text).length) text += refsSuffix(text);
     const meta: Record<string, unknown> =
       this.app.metadataCache.getFileCache(file)?.frontmatter || {};
-    const styleFile = meta.csl;
+    const journal = this.journal(file);
+    if (journal.unknown) throw Error(t("journalUnknown") + journal.unknown);
     const parts = async (key: string, fallback: string) => {
       const sources = Object.hasOwn(meta, key) ? meta[key] : fallback;
       return Promise.all(
@@ -951,18 +972,22 @@ export default class ZotWrite extends Plugin {
     };
     const before = await parts("docx-before", this.settings.before);
     const after = await parts("docx-after", this.settings.after);
-    let template = this.template;
-    if (typeof meta["reference-doc"] === "string") {
-      const doc = await parts("reference-doc", "");
+    let template = asset("reference.docx");
+    if (journal.template) {
+      const doc = await parts("reference-doc", journal.template);
       if (doc.length) template = Buffer.from(doc[0].bytes);
     }
-    const styleKey =
-      typeof styleFile === "string" && styleFile
-        ? styleFile
-        : this.settings.csl;
+    const styleKey = journal.csl;
     const publication =
       profile === "delivery" && (!styleKey || styleKey === baseStyle);
-    const input = wordInput(text, this.items, profile, keepLinks, publication);
+    const input = wordInput(
+      text,
+      this.items,
+      profile,
+      keepLinks,
+      publication,
+      journal.lang,
+    );
     const style = publication
       ? asset("publication.csl").toString("utf8")
       : await this.styles.load(styleKey);
@@ -992,7 +1017,14 @@ export default class ZotWrite extends Plugin {
     let src = "";
     try {
       let doc: { bytes: ArrayBuffer; warnings: string[] };
-      if (ZOTWRITE_PANDOC) {
+      const advanced =
+        /\[\^|\{#(?:fig|tbl|eq):|\[@(?:fig|tbl|eq):/.test(input.text) ||
+        parse(input.text).some((c) =>
+          c.entries.some(
+            (e) => e.mode || e.prefix || e.suffix || e.value.includes(","),
+          ),
+        );
+      if (ZOTWRITE_PANDOC && !advanced) {
         src = URL.createObjectURL(
           new Blob([asset("word.js").toString("utf8")], {
             type: "text/javascript",
@@ -1020,12 +1052,13 @@ export default class ZotWrite extends Plugin {
         doc = await compactDocx({
           ...input,
           style,
-          locale: this.locale,
+          locale: journal.lang === "en-US" ? this.english : this.locale,
           template,
           base: asset("reference.docx"),
           images,
         });
       }
+      if (ZOTWRITE_PANDOC && advanced) doc.warnings.push(t("engineNotice"));
       if (this.closed) return;
       let bytes = new Uint8Array(doc.bytes);
       if (before.length || after.length)
@@ -1037,40 +1070,65 @@ export default class ZotWrite extends Plugin {
         for (const [name, value] of parts)
           if (
             /\.(?:rels|xml)$/i.test(name) &&
-            /file:\/\/|(?:Target|href)="(?:[a-z]:[\\/]|\\\\)/i.test(
-              new TextDecoder().decode(value),
-            )
+            ((!keepLinks &&
+              /(?:obsidian|zotero):\/\//i.test(
+                new TextDecoder().decode(value),
+              )) ||
+              /file:\/\/|(?:Target|href)="(?:[a-z]:[\\/]|\\\\)/i.test(
+                new TextDecoder().decode(value),
+              ))
           )
             throw Error(t("localWarning"));
       }
-      const folder = "ZotWrite Exports";
-      if (!(await v.adapter.exists(folder))) await v.createFolder(folder);
-      const name =
-        folder +
-        "/" +
-        file.basename +
-        "." +
-        profile +
-        "." +
-        Date.now() +
-        ".docx";
-      await v.createBinary(name, bytes.buffer);
-      new Notice(
-        t("saved") +
-          name +
-          (doc.warnings.length
-            ? "\n" + doc.warnings.slice(0, 2).join("\n")
-            : "") +
-          (input.live ? t("wordRefresh") : "") +
-          (input.live &&
-          style.includes("/styles/gost-r-7-0-5-2008-numeric-alphabetical<") &&
-          !this.styles.local.has(
-            "zotero:gost-r-7-0-5-2008-numeric-alphabetical",
-          )
-            ? t("missingGost")
-            : ""),
-        9000,
-      );
+      const save = async () => {
+        if (this.closed || v.getAbstractFileByPath(file.path) !== file)
+          throw Error(t("changedNote"));
+        const folder = "ZotWrite Exports";
+        if (!(await v.adapter.exists(folder))) await v.createFolder(folder);
+        const name =
+          folder +
+          "/" +
+          file.basename +
+          "." +
+          profile +
+          "." +
+          Date.now() +
+          ".docx";
+        await v.createBinary(name, bytes.buffer);
+        new Notice(
+          t("saved") +
+            name +
+            (doc.warnings.length
+              ? "\n" + doc.warnings.slice(0, 2).join("\n")
+              : "") +
+            (input.live ? t("wordRefresh") : "") +
+            (input.live &&
+            style.includes("/styles/gost-r-7-0-5-2008-numeric-alphabetical<") &&
+            !this.styles.local.has(
+              "zotero:gost-r-7-0-5-2008-numeric-alphabetical",
+            )
+              ? t("missingGost")
+              : ""),
+          9000,
+        );
+      };
+      if (preview)
+        await previewWord(
+          this,
+          bytes,
+          [
+            file.basename,
+            journal.name,
+            journal.lang,
+            styleKey || "ГОСТ",
+            journal.template,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          doc.warnings,
+          save,
+        );
+      else await save();
     } finally {
       this.exporting?.terminate();
       this.exporting = undefined;

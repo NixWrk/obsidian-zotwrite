@@ -6,6 +6,7 @@ type Asset =
   | "publication.csl"
   | "reference.docx"
   | "ru.xml"
+  | "en.xml"
   | "live.lua"
   | "indexer.cjs"
   | "word.js"

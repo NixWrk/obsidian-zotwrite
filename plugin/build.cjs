@@ -42,6 +42,7 @@ for (const name of [
   "publication.csl",
   "reference.docx",
   "ru.xml",
+  "en.xml",
   ...(pandoc ? ["live.lua"] : []),
 ])
   embedded[name] = fs.readFileSync("resources/" + name);
