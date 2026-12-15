@@ -202,14 +202,27 @@ test("quote button uses the reader window and is removed on close", async () => 
   });
   const reader = new module.exports.Reader({}, {});
   const article = win.document.querySelector("article");
+  article.parentElement.getBoundingClientRect = () => ({
+    right: 480,
+    top: 80,
+    bottom: 600,
+  });
+  const line = { left: 60, top: 100, right: 240, bottom: 122 };
   const release = reader.bind(article, () => ({
-    range: { getBoundingClientRect: () => ({ left: 60, top: 100 }) },
+    range: { getBoundingClientRect: () => line, getClientRects: () => [line] },
   }));
   try {
     article.dispatchEvent(new win.Event("pointerup", { bubbles: true }));
     await new Promise((resolve) => win.requestAnimationFrame(resolve));
     const button = win.document.querySelector("button.zs-drag");
     assert.equal(button.ownerDocument, win.document);
+    assert.equal(button.style.left, "248px");
+    assert.equal(button.style.top, "111px");
+    line.right = 480;
+    article.dispatchEvent(new win.Event("pointerup", { bubbles: true }));
+    await new Promise((resolve) => win.requestAnimationFrame(resolve));
+    assert.equal(button.style.left, "60px");
+    assert.equal(button.style.top, "94px");
     assert.equal(main.window.document.querySelector("button"), null);
     release();
     assert.equal(win.document.querySelector("button"), null);

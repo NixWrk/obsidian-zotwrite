@@ -2,7 +2,7 @@ import { ItemView, Notice, setIcon, type WorkspaceLeaf } from "obsidian";
 import type ZotWrite from "./main";
 import { t } from "./i18n";
 import { versionLabels } from "./model";
-import { workInfo } from "./work";
+import { cslTitle, workInfo } from "./work";
 import {
   allWorks,
   collectionTree,
@@ -22,7 +22,14 @@ export class LibraryView extends ItemView {
   private direct!: HTMLInputElement;
   private count!: HTMLElement;
   private selected?: HTMLButtonElement;
-  private first?: Choice;
+  private active = 0;
+  private rows: { choice: Choice; row: HTMLElement }[] = [];
+  private more?: () => void;
+  private hint!: HTMLElement;
+  private scopeLabel!: HTMLButtonElement;
+  private scopeName = "";
+  private scopePath = "";
+  private dirty = false;
   private timer = 0;
   private loaded = false;
   private shown = pageSize;
@@ -46,17 +53,35 @@ export class LibraryView extends ItemView {
     root.empty();
     root.addClass("zs-library");
     const bar = root.createDiv("zs-library-search");
-    this.search = bar.createEl("input", {
+    const field = bar.createDiv("zs-search-field");
+    setIcon(field.createSpan("zs-search-icon"), "search");
+    this.search = field.createEl("input", {
       type: "search",
-      placeholder: t("query"),
-      attr: { "aria-label": t("query") },
+      placeholder: t("searchShort"),
+      attr: { "aria-label": t("query"), title: t("query") },
     });
     const refresh = bar.createEl("button", {
       cls: "clickable-icon",
       attr: { "aria-label": t("reloadLocal"), title: t("reloadLocal") },
     });
     setIcon(refresh, "refresh-cw");
-    refresh.onclick = () => void this.plugin.actions.reload();
+    refresh.onclick = async () => {
+      refresh.disabled = true;
+      try {
+        await this.plugin.actions.reload();
+      } finally {
+        refresh.disabled = false;
+      }
+    };
+    this.scopeLabel = root.createEl("button", {
+      cls: "zs-scope",
+      attr: { "aria-expanded": "true" },
+    });
+    this.scopeLabel.onclick = () => {
+      this.tree.hidden = !this.tree.hidden;
+      this.scopeLabel.setAttribute("aria-expanded", String(!this.tree.hidden));
+      this.renderScope();
+    };
     this.tree = root.createDiv({
       cls: "zs-library-tree",
       attr: { "aria-label": t("collections"), role: "navigation" },
@@ -72,19 +97,34 @@ export class LibraryView extends ItemView {
       this.list();
     };
     this.results = root.createDiv("zs-results");
+    this.hint = root.createDiv({
+      cls: "zs-key-hint",
+      attr: { "aria-live": "polite" },
+    });
+    this.search.onfocus = () => this.markActive(true);
+    this.search.onblur = () => this.markActive(false);
     const win = root.ownerDocument.defaultView!;
     this.search.oninput = () => {
       win.clearTimeout(this.timer);
+      this.dirty = true;
       this.timer = win.setTimeout(() => this.list(), 100);
     };
     this.search.onkeydown = (e) => {
-      if (e.key !== "Enter" || e.isComposing) return;
+      if (e.isComposing || !["Enter", "ArrowDown", "ArrowUp"].includes(e.key))
+        return;
       e.preventDefault();
-      win.clearTimeout(this.timer);
-      this.list();
-      if (!this.first) return;
-      if (e.shiftKey) this.insert(this.first);
-      else this.open(this.first);
+      if (this.dirty) this.list();
+      if (!this.rows.length) return;
+      if (e.key === "Enter") {
+        const current = this.rows[this.active].choice;
+        if (e.shiftKey) this.insert(current);
+        else this.open(current);
+        return;
+      }
+      const next = this.active + (e.key === "ArrowDown" ? 1 : -1);
+      if (next === this.rows.length) this.more?.();
+      this.active = Math.max(0, Math.min(next, this.rows.length - 1));
+      this.markActive(true);
     };
     this.refresh();
   }
@@ -95,21 +135,62 @@ export class LibraryView extends ItemView {
     this.search?.focus();
     this.search?.select();
   }
+  private renderScope() {
+    this.scopeLabel.empty();
+    setIcon(
+      this.scopeLabel.createSpan(),
+      this.tree.hidden ? "chevron-right" : "chevron-down",
+    );
+    this.scopeLabel.createSpan({
+      text: this.tree.hidden ? this.scopeName || t("all") : t("collections"),
+      cls: "zs-folder-name",
+    });
+    this.scopeLabel.title = this.scopePath || t("all");
+  }
+  private markActive(scroll: boolean) {
+    const focused = this.search.ownerDocument.activeElement === this.search;
+    for (const [i, { row }] of this.rows.entries())
+      row.classList.toggle("is-current", focused && i === this.active);
+    const current = this.rows[this.active];
+    this.hint.hidden = !focused || !current;
+    this.hint.empty();
+    if (!focused || !current) return;
+    this.hint.createSpan({ cls: "zs-sr", text: cslTitle(current.choice.item) });
+    this.hint.createEl("kbd", { text: "↑ ↓" });
+    this.hint.createEl("kbd", { text: "Enter" });
+    this.hint.createSpan({ text: t("openResult") });
+    this.hint.createEl("kbd", { text: "Shift ↵" });
+    this.hint.createSpan({ text: t("insert") });
+    if (scroll) current.row.scrollIntoView?.({ block: "nearest" });
+  }
   refresh() {
     if (!this.tree) return;
     const catalog = this.plugin.catalog;
     const scroll = this.tree.scrollTop,
       top = this.results.scrollTop;
+    const previousKey = this.rows[this.active]?.choice.item.key;
     this.tree.empty();
     this.selected = undefined;
     if (!catalog) {
       this.count.setText(this.plugin.statusEl?.getText() || t("loading"));
       this.direct.parentElement!.hidden = true;
       this.results.empty();
+      this.rows = [];
+      this.scopeLabel.hidden = true;
+      this.markActive(false);
+      if (this.plugin.statusEl?.getText() === t("retry"))
+        this.results.createDiv({ cls: "zs-empty", text: t("checkZotero") });
       return;
     }
+    this.scopeLabel.hidden = false;
     const dict = collectionTree(catalog);
-    const add = (parent: HTMLElement, lib: string, node: Branch) => {
+    const add = (
+      parent: HTMLElement,
+      lib: string,
+      node: Branch,
+      parentPath = "",
+    ) => {
+      const trail = parentPath ? parentPath + " › " + node.name : node.name;
       const row = parent.createDiv("zs-folder-row");
       const id = JSON.stringify([lib, node.path]);
       const toggle = node.children.size
@@ -130,6 +211,9 @@ export class LibraryView extends ItemView {
       const select = () => {
         this.selected?.setAttribute("aria-pressed", "false");
         this.selected = b;
+        this.scopeName = node.name;
+        this.scopePath = trail;
+        this.renderScope();
         b.setAttribute("aria-pressed", "true");
       };
       if (lib === this.filter.library && node.path === this.filter.path)
@@ -150,7 +234,8 @@ export class LibraryView extends ItemView {
           this.expanded.has(id) ||
             (!this.loaded && !node.path && dict.size === 1),
         );
-        for (const child of node.children.values()) add(group, lib, child);
+        for (const child of node.children.values())
+          add(group, lib, child, trail);
       }
       b.onclick = () => {
         this.filter = {
@@ -175,10 +260,13 @@ export class LibraryView extends ItemView {
       this.direct.checked = true;
       this.selected = this.tree.querySelector<HTMLButtonElement>(".zs-folder")!;
       this.selected.setAttribute("aria-pressed", "true");
+      this.scopeName = "";
+      this.scopePath = "";
+      this.renderScope();
     }
     this.loaded = true;
     this.tree.scrollTop = scroll;
-    this.list(this.shown);
+    this.list(this.shown, previousKey);
     this.results.scrollTop = top;
   }
   private insert(choice: Choice) {
@@ -193,25 +281,53 @@ export class LibraryView extends ItemView {
         .catch((e) => this.plugin.warn(e));
     else this.plugin.openSource(item);
   }
-  private list(initial = pageSize) {
+  private list(initial = pageSize, previousKey?: string) {
+    this.contentEl.ownerDocument.defaultView?.clearTimeout(this.timer);
+    this.dirty = false;
     const catalog = this.plugin.catalog;
     if (!catalog) return;
     this.direct.parentElement!.hidden = !this.filter.path;
     const choices = queryLibrary(catalog, this.filter, this.search.value);
-    this.first = choices[0];
+    this.rows = [];
+    this.more = undefined;
+    this.active = 0;
     this.results.empty();
     this.results.scrollTop = 0;
-    this.count.setText(
-      choices.length ? t("works") + choices.length : t("empty"),
-    );
+    this.count.setText(t("works") + choices.length);
+    if (!choices.length) {
+      const empty = this.results.createDiv("zs-empty");
+      const query = this.search.value.trim();
+      empty.createEl("strong", {
+        text: query
+          ? t("noResults")
+          : this.filter.path
+            ? t("emptyFolder")
+            : t("empty"),
+      });
+      if (query)
+        empty.createEl("button", { text: t("clearSearch") }).onclick = () => {
+          this.search.value = "";
+          this.list();
+          this.search.focus();
+        };
+      if (this.filter.library)
+        empty.createEl("button", { text: t("entireCatalog") }).onclick = () => {
+          this.tree.querySelector<HTMLButtonElement>(".zs-folder")?.click();
+          this.search.focus();
+        };
+      if (!catalog.items.length) empty.createDiv({ text: t("checkZotero") });
+    }
     let index = 0;
     const more = (limit = pageSize) => {
       for (const choice of choices.slice(index, index + limit)) {
         const { item, files } = choice;
         const row = this.results.createDiv("zs-result");
+        this.rows.push({ choice, row });
         workInfo(row, item, () => this.open(choice));
         const controls = row.createDiv("zs-formats");
         const versions = versionLabels(item);
+        if (!files?.length)
+          controls.createSpan({ cls: "zs-no-file", text: t("noFiles") });
         for (const f of files ?? []) {
           const text = versions[item.files.indexOf(f)];
           const b = controls.createEl("button", {
@@ -233,17 +349,24 @@ export class LibraryView extends ItemView {
       }
       index += limit;
       this.shown = index;
+      this.more = undefined;
       if (index < choices.length) {
         const b = this.results.createEl("button", {
           cls: "zs-more",
           text: t("moreWorks"),
         });
-        b.onclick = () => {
+        b.onclick = this.more = () => {
           b.remove();
           more();
         };
       }
     };
     more(initial);
+    if (previousKey)
+      this.active = Math.max(
+        0,
+        this.rows.findIndex((r) => r.choice.item.key === previousKey),
+      );
+    this.markActive(false);
   }
 }

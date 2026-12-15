@@ -1,47 +1,70 @@
 # ZotWrite for Obsidian
 
-**Read, cite and write with Zotero in Obsidian.**
+Read a Zotero paper beside your draft. Select a passage to insert the quote, a formatted citation and a link back to the passage. Export your note to Word when it’s ready.
 
-[Download · Скачать](https://github.com/NixWrk/obsidian-zotwrite/releases/latest) · [English guide](plugin/README.md) · [Инструкция на русском](plugin/README.ru.md) · [Releases](https://github.com/NixWrk/obsidian-zotwrite/releases)
+[Install](#install) · [English guide](plugin/README.md) · [Инструкция на русском](plugin/README.ru.md) · [Latest release](https://github.com/NixWrk/obsidian-zotwrite/releases/latest)
 
-## English
+![A note with the inserted quotation on the left, its highlighted HTML source in the middle and a Zotero collection on the right](docs/preview-en.png)
 
-**Install with BRAT** — choose **Add beta plugin**, paste `NixWrk/obsidian-zotwrite` and select the latest release. For manual installation, follow the steps below. [Upgrading from Zotero Science](plugin/README.md#upgrading-from-zotero-science).
+*Example workspace with fictional papers. [View the Russian interface in dark mode](docs/preview-ru.png).*
 
-Browse Zotero collections, read a PDF or HTML article beside your note, and drag a passage into your draft. ZotWrite adds a Pandoc citation and a link back to the passage. Click a formatted citation to reopen its source. Export to Word with live Zotero fields or clickable citations.
+## Your first citation
 
-1. Use **Windows**, **Obsidian Desktop 1.15.1+** and a local **Zotero** library.
-2. From the latest release, save **main.js**, **manifest.json** and **styles.css** together in `.obsidian/plugins/zotwrite/` in your vault. Enable **ZotWrite** in **Settings → Community plugins**.
-3. Open a note and click **Find article**. In the **Zotero** tab on the right, expand a library and select a collection. Click a title, **PDF** or **HTML**. Select text and click **Insert quote**. Open **Word** to export.
+1. **Find a paper.** Open a note in editing mode and choose **Find article**. Browse your Zotero collections or search by title, author or DOI.
+2. **Quote or paraphrase.** Open a PDF or HTML attachment, select text and click **Insert quote**. To cite an idea in your own words, choose **Insert citation** directly in the results.
+3. **Check the source.** Click the formatted citation to reopen the paper, or follow the PDF or HTML link to the passage. ZotWrite adds a bibliography at the end of the note. For [translated HTML](plugin/README.md#matching-translated-passages), it checks the original and PDF before adding a confirmed page.
 
-The interface follows Obsidian’s language. Russian and English are available, with English as the fallback. The citation style is independent. The compact build creates DOCX offline and includes SQLite, a numeric GOST style and a Word template. A [separate local build](plugin/README.md#development) supports Pandoc WASM.
+Markdown keeps a Pandoc key such as `[@lane2025]`. Live Preview and Reading view show the selected CSL style. Click the sliders to choose a style for one note or the whole vault. Numeric GOST is included.
 
-**Access and privacy.** ZotWrite reads registered Zotero profiles, SQLite and WAL files, CSL styles, and attached PDF and HTML files outside the vault to browse, cite and locate passages. It does not write to Zotero or send notes to a server. Cloud sync belongs to Zotero. Opening Zotero uses its registered URI. Automatic opening is off by default. Copy and paste inside the reader use only user-triggered events. An internal citation token expires after three minutes. The plugin does not poll the system clipboard or execute shell commands.
+| When you need to… | Choose in Word export |
+| --- | --- |
+| Keep editing citations with the Zotero Word add-in | **Edit** · live Zotero fields, updated with **Zotero → Refresh** |
+| Send a document to a colleague | **Share** · clickable citations and a formatted bibliography |
+| Open files on this computer | **Personal copy** · includes private local paths |
 
-**Local processing.** [The Zotero catalog reader](plugin/src/catalog.ts) uses Node.js filesystem APIs to read files outside the vault. DOCX exports use the Obsidian vault API. The standard release embeds SQLite from sql.js as its only WebAssembly module. [Third-party notices](plugin/NOTICES.md) include its SHA-256 checksum. The worker receives the module from the bundle at startup. Selecting **Open DOI** opens an external link to doi.org.
+## Install
 
-**Translated articles.** For matching source map v1 attachments, ZotWrite links the selected block to the original HTML and verifies the PDF hash before highlighting its regions. Only confirmed publication pages are cited.
+**Windows · Obsidian Desktop 1.15.1+ · Local Zotero library**
+
+Open Zotero once and download the attachments you want to read. The standard release creates DOCX locally without a separate Pandoc installation.
+
+Choose **one** installation method.
+
+- **BRAT** — select **Add beta plugin**, enter `NixWrk/obsidian-zotwrite` and choose the latest release.
+- **Manual** — close Obsidian and save [main.js](https://github.com/NixWrk/obsidian-zotwrite/releases/latest/download/main.js), [manifest.json](https://github.com/NixWrk/obsidian-zotwrite/releases/latest/download/manifest.json) and [styles.css](https://github.com/NixWrk/obsidian-zotwrite/releases/latest/download/styles.css) in `.obsidian/plugins/zotwrite/` inside your vault.
+
+Enable **ZotWrite** in **Settings → Community plugins**. The interface follows Obsidian’s language (Russian or English). [Upgrading from Zotero Science](plugin/README.md#upgrading-from-zotero-science)
+
+## Local data and privacy
+
+ZotWrite reads local Zotero files **outside the vault**. It leaves the library unchanged, writes DOCX through Obsidian’s vault API and does not upload notes. Zotero handles cloud sync.
+
+<details>
+<summary>File access, WebAssembly and external links</summary>
+
+The [catalog reader](plugin/src/catalog.ts) uses Node.js `fs` to read registered profiles, SQLite databases and WAL files, CSL styles, PDFs and HTML. The standard build bundles SQLite from sql.js as its only WebAssembly module. [Third-party notices and SHA-256](plugin/NOTICES.md)
+
+Copy and paste events in the reader use a temporary token that expires after three minutes. The plugin does not poll the clipboard or execute shell commands. **Open DOI** opens doi.org. Optional Zotero startup uses the system URI handler and can bring Zotero to the foreground. It is off by default. Keep `data.json` private.
+
+</details>
 
 ## Русский
 
-**Установка через BRAT** — нажмите **Add beta plugin**, вставьте `NixWrk/obsidian-zotwrite` и выберите последний релиз. Ниже описана ручная установка. [Переход с Zotero Science](plugin/README.ru.md#переход-с-zotero-science).
+**[Установка и первая цитата](plugin/README.ru.md) · [Настройки для журнала](plugin/README.ru.md#word) · [Переводы и страницы PDF](plugin/README.ru.md#проверка-перевода-и-страниц)**
 
-Открывайте коллекции Zotero и читайте PDF или HTML справа от заметки. Перетащите выделение в текст. Плагин добавит ключ Pandoc и ссылку на фрагмент. Нажмите на оформленную ссылку, чтобы вернуться к статье. Для Word можно выбрать живые поля Zotero или кликабельные ссылки.
+Откройте заметку и нажмите **Найти статью**. Справа выберите коллекцию Zotero и откройте PDF или HTML. Выделите текст и нажмите **Вставить цитату**. Если пересказываете своими словами, нажмите **Вставить ссылку** в списке работ. Список литературы появится в конце заметки.
 
-1. Понадобятся **Windows**, **Obsidian Desktop 1.15.1+** и локальная библиотека **Zotero**.
-2. Скачайте из последнего релиза **main.js**, **manifest.json** и **styles.css** в папку `.obsidian/plugins/zotwrite/` хранилища. Включите **ZotWrite** в разделе **Настройки → Сторонние плагины**.
-3. В заметке нажмите **Найти статью**. На вкладке **Zotero** справа раскройте библиотеку и выберите коллекцию. Нажмите на название, **PDF** или **HTML**. Выделите текст и нажмите **Вставить цитату**. Для экспорта откройте меню **Word**.
+<details>
+<summary>Доступ к локальным файлам и внешние ссылки</summary>
 
-При русском интерфейсе Obsidian плагин работает на русском, при остальных языках — на английском. Стиль цитирования выбирается отдельно. Компактная сборка создаёт DOCX локально и включает SQLite, числовой стиль ГОСТ и шаблон Word. Для Pandoc WASM доступна [отдельная локальная сборка](plugin/README.ru.md#сборка).
+[Модуль каталога](plugin/src/catalog.ts) через `fs` читает за пределами хранилища профили Zotero, базы SQLite и WAL, стили CSL, PDF и HTML. Плагин не изменяет библиотеку и не отправляет заметки на сервер. DOCX сохраняется через API хранилища Obsidian. Облачной синхронизацией управляет Zotero. В стандартную сборку встроен один модуль WebAssembly — SQLite из sql.js. [Зависимости и SHA-256](plugin/NOTICES.md)
 
-**Доступ к данным.** Для поиска и цитирования ZotWrite читает профили Zotero, базы SQLite и WAL, стили CSL и вложения PDF и HTML за пределами хранилища. Плагин не изменяет библиотеку и не отправляет заметки на сервер. За облачную синхронизацию отвечает Zotero. Приложение открывается по системной ссылке, автоматический запуск по умолчанию выключен. Копирование и вставка в режиме чтения обрабатываются при действиях пользователя. Временная метка цитаты действует три минуты. Плагин не опрашивает буфер обмена и не выполняет команды оболочки.
+Копирование и вставка в режиме чтения используют временную метку на три минуты. Плагин не опрашивает буфер обмена и не выполняет команды оболочки. Кнопка «Открыть DOI» открывает doi.org. Автозапуск Zotero по системной ссылке выключен по умолчанию и может вывести окно на передний план. Храните `data.json` в приватном месте.
 
-**Локальная обработка.** [Модуль каталога Zotero](plugin/src/catalog.ts) читает файлы вне хранилища через модуль fs в Node.js. Для сохранения DOCX используется API хранилища Obsidian. В стандартную сборку встроен один модуль WebAssembly — SQLite из sql.js. Его контрольная сумма SHA-256 указана в [сведениях о зависимостях](plugin/NOTICES.md). При запуске модуль загружается из сборки. Кнопка «Открыть DOI» открывает внешнюю ссылку на doi.org.
-
-**Переводы.** Для вложений с картой источника v1 ZotWrite находит абзац исходного HTML и сверяет хеш PDF перед подсветкой. В цитату попадает только подтверждённая страница издания.
+</details>
 
 ---
 
-[Source / Исходный код](plugin/) · [License / Лицензия](plugin/LICENSE) · [Credits / Авторство](plugin/NOTICES.md) · [План](ROADMAP.md)
+[Build from source](plugin/README.md#development) · [License](plugin/LICENSE) · [Credits](plugin/NOTICES.md) · [Roadmap](ROADMAP.md) · [Legacy ZotLit prototype](PROTOTYPE.ru.md)
 
-**Legacy prototype / Старый прототип** — [ZotLit](PROTOTYPE.ru.md). `Start.cmd` runs the legacy experiment. Для установки плагина запускать `Start.cmd` не нужно.
+`Start.cmd` runs the legacy prototype. Use the [release files](https://github.com/NixWrk/obsidian-zotwrite/releases/latest) for ZotWrite.

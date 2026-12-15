@@ -235,8 +235,15 @@ export default class ZotWrite extends Plugin {
     });
     this.actions.check = () => {
       const text = this.note()?.editor.getValue();
-      if (!text) return;
+      if (!text) {
+        new Notice(this.note() ? t("noCites") : t("openNote"));
+        return;
+      }
       const groups = parse(text);
+      if (!groups.length) {
+        new Notice(t("noCites"));
+        return;
+      }
       const keys = new Set(groups.flatMap((g) => g.keys));
       const lost = [...keys].filter((k) => !this.items.has(k));
       const aliases = [...keys].filter(

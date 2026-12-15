@@ -105,17 +105,17 @@ export class Reader extends ItemView {
       const select = bar.createEl("select", {
         attr: { "aria-label": t("version") },
       });
-      for (const f of item.files)
+      for (const [i, f] of item.files.entries())
         select.createEl("option", {
-          text: [f.kind.toUpperCase(), f.lang, f.path.split(/[\\/]/).pop()]
-            .filter(Boolean)
-            .join(" · "),
+          text: labels[i],
+          attr: { title: f.path.split(/[\\/]/).pop()! },
           value: f.key,
         });
       select.value = file.key;
       select.onchange = () =>
         void this.plugin.open(item, { attachment: select.value });
     }
+    if (item.files.length === 1) tabs.remove();
     const controls = bar.createDiv("zs-controls"),
       scroller = root.createDiv("zs-scroll");
     const article = scroller.createDiv(
@@ -217,7 +217,7 @@ export class Reader extends ItemView {
           num = Math.max(1, Math.min(pdf.numPages, Math.round(n) || 1));
           void draw().catch((e) => this.plugin.warn(e));
         };
-        button("‹", t("prevPage"), () => turn(num - 1));
+        const prev = button("‹", t("prevPage"), () => turn(num - 1));
         const pageNo = controls.createEl("input", {
           type: "number",
           attr: {
@@ -228,7 +228,7 @@ export class Reader extends ItemView {
         });
         pageNo.onchange = () => turn(Number(pageNo.value));
         const count = controls.createSpan();
-        button("›", t("nextSheet"), () => turn(num + 1));
+        const next = button("›", t("nextSheet"), () => turn(num + 1));
         draw = async () => {
           const current = ++version,
             n = num;
@@ -248,6 +248,8 @@ export class Reader extends ItemView {
               article.ownerDocument.defaultView?.devicePixelRatio || 1,
             );
           if (current !== version || token !== this.seq) return;
+          prev.disabled = n === 1;
+          next.disabled = n === pdf.numPages;
           pageNo.value = String(n);
           count.setText("/ " + pdf.numPages);
           count.title = t("pdfHint");
@@ -313,14 +315,17 @@ export class Reader extends ItemView {
         await draw();
       }
       if (token !== this.seq) return;
-      for (const [name, step] of [
-        ["−", -0.15],
-        ["+", 0.15],
-      ] as const)
-        button(name, step > 0 ? t("zoomIn") : t("zoomOut"), () => {
-          zoom = Math.min(2.5, Math.max(0.55, zoom + step));
-          void draw().catch((e) => this.plugin.warn(e));
-        });
+      const scaleTo = (value: number) => {
+        zoom = Math.min(2.5, Math.max(0.55, Math.round(value * 100) / 100));
+        reset.setText(Math.round(zoom * 100) + "%");
+        smaller.disabled = zoom <= 0.55;
+        larger.disabled = zoom >= 2.5;
+        void draw().catch((e) => this.plugin.warn(e));
+      };
+      const smaller = button("−", t("zoomOut"), () => scaleTo(zoom - 0.15));
+      const reset = button("100%", t("resetZoom"), () => scaleTo(1));
+      reset.addClass("zs-zoom");
+      const larger = button("+", t("zoomIn"), () => scaleTo(zoom + 0.15));
       const capture = (): Clip | undefined => {
         const win = article.ownerDocument.defaultView!,
           s = win.getSelection();
@@ -404,11 +409,29 @@ export class Reader extends ItemView {
       frame = win.requestAnimationFrame(() => {
         clip = capture();
         if (!clip) return clear();
-        const rect = clip.range.getBoundingClientRect();
-        handle.style.left =
-          Math.max(0, Math.min(rect.left, win.innerWidth - 200)) + "px";
-        handle.style.top = Math.max(0, rect.top - 36) + "px";
         doc.body.append(handle);
+        const rect = clip.range.getBoundingClientRect();
+        const lines = clip.range.getClientRects();
+        const last = lines[lines.length - 1];
+        const bounds = pane.getBoundingClientRect();
+        const width = handle.offsetWidth,
+          height = handle.offsetHeight;
+        const right = Math.min(win.innerWidth, bounds.right) - width - 8;
+        const bottom = Math.min(win.innerHeight, bounds.bottom) - height - 4;
+        // Prefer whitespace at the end of the selection over covering adjacent lines.
+        const beside =
+          last &&
+          last.right + 8 <= right &&
+          last.bottom <= bounds.bottom &&
+          last.top >= bounds.top;
+        const x = beside ? last.right + 8 : rect.left;
+        const y = beside
+          ? (last.top + last.bottom - height) / 2
+          : rect.top - height - 6 >= bounds.top
+            ? rect.top - height - 6
+            : rect.bottom + 6;
+        handle.style.left = Math.max(0, Math.min(x, right)) + "px";
+        handle.style.top = Math.max(bounds.top, Math.min(y, bottom)) + "px";
       });
     };
     const start = (event: PointerEvent) => {
@@ -470,6 +493,7 @@ export class Reader extends ItemView {
     };
     win.addEventListener("focusin", dismiss, true);
     win.addEventListener("contextmenu", clear, true);
+    win.addEventListener("resize", clear);
     win.addEventListener("pointerdown", start, true);
     win.addEventListener("pointerup", refresh, true);
     article.addEventListener("copy", copy, true);
@@ -479,6 +503,7 @@ export class Reader extends ItemView {
       clear();
       win.removeEventListener("focusin", dismiss, true);
       win.removeEventListener("contextmenu", clear, true);
+      win.removeEventListener("resize", clear);
       win.removeEventListener("pointerdown", start, true);
       win.removeEventListener("pointerup", refresh, true);
       article.removeEventListener("copy", copy, true);

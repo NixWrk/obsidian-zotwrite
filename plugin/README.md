@@ -1,51 +1,53 @@
 # ZotWrite for Obsidian
 
-**English** · [Русский](README.ru.md) · [Download ZotWrite](https://github.com/NixWrk/obsidian-zotwrite/releases/latest)
+[Русский](README.ru.md) · [Download](https://github.com/NixWrk/obsidian-zotwrite/releases/latest) · [First citation](#write-and-cite) · [Word export](#word-export) · [Settings](#settings-and-sync)
 
-Read PDFs and HTML articles next to your notes, quote a passage with its source and export the draft to Word. Version 0.7.1 targets Windows with Obsidian Desktop 1.15.1 or later and a local Zotero library. The standalone plugin includes SQLite and an offline DOCX exporter. No Python, system Pandoc or additional Obsidian plugins are required.
+Read Zotero papers beside your draft. Select a passage to insert a quote with its citation and a link back to the source. Export your note and bibliography to Word.
+
+![Note with a quotation, selected text in the HTML reader and the Zotero collection tree](../docs/preview-en.png)
+
+*Example workspace with fictional papers. [Russian interface in dark mode](../docs/preview-ru.png).*
 
 ## Installation and updates
 
-**With BRAT** — choose **Add beta plugin**, enter `NixWrk/obsidian-zotwrite`, select the latest release and enable **ZotWrite**. Use the repository root. The [manifest](../manifest.json) matches the standalone release files.
+Use Windows, Obsidian Desktop 1.15.1 or later and a local Zotero library. Open Zotero once and download the attachments you need. The standard release exports DOCX without a separate Pandoc installation.
 
-**Manual installation**
+Choose one method.
 
-1. Open Zotero once and make sure the library and attachments you need are available locally.
-2. Close Obsidian. Create the folder below and download all three files from [the latest release](https://github.com/NixWrk/obsidian-zotwrite/releases/latest) into it.
+- **BRAT** — select **Add beta plugin**, enter `NixWrk/obsidian-zotwrite` and choose the latest release.
+- **Manual** — close Obsidian and create `.obsidian/plugins/zotwrite/` inside your vault. Save [main.js](https://github.com/NixWrk/obsidian-zotwrite/releases/latest/download/main.js), [manifest.json](https://github.com/NixWrk/obsidian-zotwrite/releases/latest/download/manifest.json) and [styles.css](https://github.com/NixWrk/obsidian-zotwrite/releases/latest/download/styles.css) there. For updates, replace only those files. Keep `data.json` for settings and citation key history.
 
-```text
-.obsidian/plugins/zotwrite/
-  manifest.json
-  main.js
-  styles.css
-```
-
-3. Open Obsidian and enable **ZotWrite** under **Settings → Community plugins**. The status bar shows the library and item counts when indexing finishes. To open Zotero when you start the plugin, enable **Open Zotero at startup**. The system’s Zotero URI handler may bring the active window to the front. This option is off by default.
-
-For a manual update, replace the three files with Obsidian closed. Keep `data.json` for settings and citation key history. Older standalone builds may have extra files. Version 0.7.1 reads its own bundled resources. The repository’s `Start.cmd` is only for the [legacy ZotLit prototype](../PROTOTYPE.ru.md).
-
-## Upgrading from Zotero Science
-
-The plugin ID changed from `zotero-science` to `zotwrite`. Disable the previous plugin before installing ZotWrite. To keep your settings and citation key history, close Obsidian and copy the old `.obsidian/plugins/zotero-science/data.json` into the new `.obsidian/plugins/zotwrite/` folder before first use. If you have already configured ZotWrite, back up the new settings before replacing them. Reassign custom command hotkeys if necessary.
-
-Existing `obsidian://science-fragment` links still open. New links use `obsidian://zotwrite-fragment`. Previous Word files stay in `Science Exports`. New files go to `ZotWrite Exports`.
-
-## Language
-
-The plugin reads the Obsidian language when it loads. Russian locales use Russian. English and other locales use English. To change it, select a language in **Settings → General → Language** and restart Obsidian. Commands, buttons, dialogs, tooltips and notices follow this setting. New bibliography headings use **References** or **Список литературы**. Existing notes are left intact. The UI language does not switch your CSL style or change the Russian document locale used for GOST and Word.
+Enable **ZotWrite** in **Settings → Community plugins**. The status bar shows library and item counts when indexing finishes. The interface follows Obsidian’s language (Russian or English, with English as the fallback). The citation style is independent.
 
 ## Write and cite
 
-- Click **Find article** to open the **Zotero** tab on the right. Expand libraries and collections with the arrows. Clicking a folder name selects it and shows its works below. **Include subcollections** is on by default. Search within the selection by author, title, journal, year, DOI or collection. **Show more** loads another 40 works. Use the refresh icon to reread the local catalog.
-- Click a title to open its PDF or an available HTML attachment. Author names, year and journal have separate colors. Hover over the authors for the full list. The note bibliography and Word export still follow the selected CSL style. The command palette also offers **Quick search in a dialog**. Assign shortcuts under **Settings → Hotkeys**.
-- Click **PDF**, **HTML RU** or **HTML EN** to open an attachment on the right. **Enter** opens the default attachment. Use **Insert citation** or **Shift+Enter** to cite a work without quoting. Typing `@` followed by two characters also starts a search.
-- Select a passage and click **Insert quote** or drag the handle into your note. The plugin inserts the quotation, a Pandoc key such as `[@smith2025, p. 102]` and a link to the passage. When available, formulas retain their TeX source. Copy and paste also work in the same window.
-- In Live Preview or Reading view, click a formatted citation or bibliography entry to reopen its PDF or HTML. Grouped citations let you pick a source. If no local file is available, the item card can open its DOI. Editing the citation reveals its Markdown.
-- Use **Sources** to inspect mentions or select the bibliography for copying with Ctrl+C. **Check sources** reports missing keys and page numbers. You can hide the editor toolbar and use the ribbon or command palette instead.
+1. Open a note in editing mode, put the cursor where you want the citation and click **Find article**.
+2. Expand a library and pick a collection. Search within it by author, title, journal, year or DOI. **Include subcollections** is on by default.
+3. Open **PDF** or **HTML**, select a passage and click **Insert quote** or drag the selection into your note. For a paraphrase, click **Insert citation** directly in the results.
+4. In Live Preview or Reading view, click the formatted citation or bibliography entry to reopen the paper. Follow the adjacent PDF or HTML link to return to the passage.
+
+Markdown keeps a Pandoc key such as `[@lane2025]`. ZotWrite adds a page locator when it can confirm the printed page number. [How translated passages are matched](#matching-translated-passages)
+
+### Search and review
+
+| Task | Action |
+| --- | --- |
+| Browse without a title | Expand the collection tree. Click **Collections** to collapse it while keeping the selected collection visible. |
+| Widen a search | If there are no results, choose **Search all libraries** to keep your query and remove the folder filter. |
+| Choose a result with the keyboard | In the search field use ↑ and ↓. **Enter** opens the selected work and **Shift+Enter** inserts a citation. In your draft type `@` followed by two characters. |
+| Check sources | Open **Sources** and click the mention count repeatedly to cycle through citations. **Check sources** flags missing keys and page numbers. |
+| Copy references | In **Sources** click **Select references**, then press **Ctrl+C**. |
+| Reset zoom | Use − and + in the reader, or click the percentage to return to 100%. |
+
+Hover over an icon to see its label or over the authors for the full list. A title without a local attachment opens an item card with a DOI link when available. Copy and paste also work in the same window.
+
+Use **Quick search in a dialog** from the command palette or assign shortcuts in **Settings → Hotkeys**. You can hide the editor toolbar and use the ribbon or command palette instead.
 
 ## Settings and sync
 
-Click the sliders for **This note** and **Vault defaults**. Choose a CSL style from Zotero, your vault or the bundled numeric GOST R 7.0.5–2008 style. A note can override the style and Word template. Choose **Vault defaults** to inherit them again. Style changes update the preview, bibliography and source panel. Export a new copy to update a previously generated DOCX.
+The sliders button shows the current style when space permits. Click it for **This note** and **Vault defaults**. Choose a CSL style from Zotero, your vault or the bundled numeric GOST R 7.0.5–2008 style. A note can override the style and Word template. Choose **Vault defaults** to inherit them again. Style changes update the preview, bibliography and source panel. Export a new copy to update a previously generated DOCX.
+
+The refresh button next to search rereads the local catalog. To open Zotero on startup, enable **Open Zotero at startup** in vault defaults. The system URI handler may bring Zotero to the foreground. This option is off by default.
 
 **Refresh and sync → Reload local libraries and styles** rescans local data. The plugin also checks for changes every minute. **Open Zotero to sync** brings up Zotero so you can check the active profile and run sync. Zotero manages [cloud sync](https://www.zotero.org/support/sync) and attachment downloads. The plugin reads local databases and never writes to them.
 
@@ -83,6 +85,9 @@ With a v1 source map, ZotWrite matches selected block IDs across the original HT
 
 For older Russian HTML, the plugin looks for the original HTML on the same Zotero item. It compares nearby paragraphs, numbers, references and formulas, then searches the PDF text layer. A paragraph link may span two PDF pages. A physical page in the viewer can differ from a journal page. If the publication number cannot be confirmed, only the PDF link is kept. Ambiguous matches can leave only the HTML link.
 
+<details>
+<summary>Historical text matching results for versions 0.2 and 0.3</summary>
+
 | Local sample | Version | Original paragraph | PDF link | Citation page |
 | --- | --- | ---: | ---: | ---: |
 | 40 articles, 120 passages | 0.2.0 | 88 | 70 | 36 |
@@ -92,20 +97,31 @@ For older Russian HTML, the plugin looks for the original HTML on the same Zoter
 
 These historical counts measure coverage. Individual matches were not manually verified. The samples used three long Russian paragraphs per paper, short PDFs up to 30 pages and attachments up to 5 MB. Check the highlighted passage before citing it.
 
+</details>
+
+## Upgrading from Zotero Science
+
+The plugin ID changed from `zotero-science` to `zotwrite`. Disable the previous plugin before installing ZotWrite. To keep your settings and citation key history, close Obsidian and copy the old `.obsidian/plugins/zotero-science/data.json` into the new `.obsidian/plugins/zotwrite/` folder before first use. If you have already configured ZotWrite, back up the new settings before replacing them. Reassign custom command hotkeys if necessary.
+
+Existing `obsidian://science-fragment` links still open. New links use `obsidian://zotwrite-fragment`. Previous Word files stay in `Science Exports`. New files go to `ZotWrite Exports`.
+
 ## Limitations and privacy
 
-- See [access and privacy](../README.md#english) for the read-only access to Zotero files outside the vault and the user-triggered clipboard events.
+- See [access and privacy](../README.md#local-data-and-privacy) for the read-only access to Zotero files outside the vault and the user-triggered clipboard events.
 - Desktop Windows only. Registered Zotero profiles are detected locally. Keep `data.json` private. It contains key history and the primary profile path.
 - The HTML reader disables scripts, external images and site styles. It supports embedded images, tables and TeX formulas. There is no OCR. PDF search requires a text layer and direct selections are limited to one page.
 - Basic Pandoc keys and page locators are supported. Mobile, external bibliography-only workflows and Zotero annotation import are outside this release. Avoid enabling multiple handlers for legacy ZotLit links in the same vault.
 
 ## Development
 
+`Start.cmd` runs the [legacy ZotLit prototype](../PROTOTYPE.ru.md). The standalone plugin does not require ZotLit, Python, Pandoc GUI or Better BibTeX.
+
 From the repository root with Node.js 22.18+ and npm, run
 
 ```sh
 npm ci --ignore-scripts --legacy-peer-deps
 npm run check
+npm run lint
 npm test
 ```
 

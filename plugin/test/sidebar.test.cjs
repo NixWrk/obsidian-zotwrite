@@ -124,6 +124,13 @@ test("sidebar selects nested and same-name collections, retains filters and open
   assert.equal(all(".zs-result").length, 1);
   get(".zs-direct input").click();
   all('[title="Статьи"].zs-folder')[0].click();
+  get(".zs-scope").click();
+  assert.equal(
+    get(".zs-scope").title,
+    "Моя библиотека › Методы / Анализ › Статьи",
+  );
+  assert.equal(get(".zs-scope .zs-folder-name").textContent, "Статьи");
+  get(".zs-scope").click();
   const input = get('input[type="search"]');
   input.value = "данные";
   input.dispatchEvent(new window.Event("input"));
@@ -149,6 +156,40 @@ test("sidebar selects nested and same-name collections, retains filters and open
   assert.equal(get(".zs-title").textContent, "Работа 42");
   folder("Группа").click();
   assert.equal(get(".zs-title").textContent, "Работа 43");
+  folder("Моя библиотека").click();
+  input.focus();
+  const key = (key, shiftKey = false) =>
+    input.dispatchEvent(new window.KeyboardEvent("keydown", { key, shiftKey }));
+  for (let i = 0; i < 40; i++) key("ArrowDown");
+  assert.equal(all(".zs-result").length, 43);
+  assert.equal(get(".is-current .zs-title").textContent, "Работа 40");
+  input.value = "работа";
+  input.dispatchEvent(new window.Event("input"));
+  key("ArrowDown");
+  assert.equal(get(".is-current .zs-title").textContent, "Работа 2");
+  assert.equal(get(".zs-key-hint").hidden, false);
+  key("Enter");
+  key("Enter", true);
+  assert.deepEqual(events.slice(-2), ["KEY2", "SECRET2"]);
+  key("ArrowUp");
+  assert.equal(get(".is-current .zs-title").textContent, "Работа 1");
+  input.value = "работа 43";
+  input.dispatchEvent(new window.Event("input"));
+  key("Enter");
+  assert.equal(all(".zs-result").length, 0);
+  assert.equal(events.at(-1), "SECRET2");
+  all(".zs-empty button")[1].click();
+  assert.equal(get(".is-current .zs-title").textContent, "Работа 43");
+  input.value = "нет такой статьи";
+  input.dispatchEvent(new window.Event("input"));
+  key("Enter");
+  get(".zs-empty button").click();
+  assert.equal(input.value, "");
+  input.blur();
+  assert.equal(get(".zs-key-hint").hidden, true);
+  assert.equal(get(".is-current"), null);
+  get(".zs-scope").click();
+  assert.equal(get(".zs-scope").getAttribute("aria-expanded"), "false");
   await view.onClose();
   window.close();
 });

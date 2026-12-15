@@ -291,23 +291,67 @@ export class Sources extends ItemView {
   async onOpen() {
     this.draw();
   }
+  private lastFile?: string;
+  private rendered?: {
+    note: ReturnType<ZotWrite["note"]>;
+    text: string;
+    bibliography: Map<string, string>;
+    catalog: ZotWrite["catalog"];
+  };
+  private positions = new Map<string, number>();
   draw() {
     const el = this.contentEl;
+    const note = this.plugin.note();
+    const path = note?.file?.path;
+    const text = note?.editor.getValue() ?? "";
+    const catalog = this.plugin.catalog;
+    const bibliography =
+      note && this.plugin.format(text, note.file).bibliography;
+    // Keep keyboard focus, selection and the copy panel on workspace focus changes.
+    const last = this.rendered;
+    if (
+      last &&
+      catalog &&
+      last.catalog === catalog &&
+      last.note === note &&
+      path === this.lastFile &&
+      last.text === text &&
+      last.bibliography === bibliography
+    )
+      return;
+    this.rendered = bibliography
+      ? { note, text, bibliography, catalog }
+      : undefined;
+    const scroll = path === this.lastFile ? el.scrollTop : 0;
+    if (path !== this.lastFile) this.positions.clear();
+    this.lastFile = path;
     el.empty();
     el.addClass("zs-sources");
-    const note = this.plugin.note();
-    if (!note) {
-      el.setText(t("openNote"));
+    if (!note || !bibliography) {
+      el.createDiv({ cls: "zs-empty", text: t("editNote") });
       return;
     }
-    const text = note.editor.getValue(),
-      list = parse(text);
-    const { bibliography } = this.plugin.format(text, note.file);
+    const header = el.createDiv("zs-source-head");
+    header.createDiv({
+      text: note.file?.basename || t("noteSources"),
+      cls: "zs-note-name",
+    });
+    const list = parse(text);
     const keys = [...new Set(list.flatMap((c) => c.keys))];
-    el.createEl("h4", { text: t("sourceCount") + keys.length });
-    el.createDiv({
+    if (!keys.length) {
+      const empty = el.createDiv("zs-empty");
+      empty.createEl("strong", { text: t("noCites") });
+      empty.createDiv({ text: t("startCiting") });
+      empty.createEl("button", { text: t("find"), cls: "mod-cta" }).onclick =
+        () => this.plugin.actions.search();
+      return;
+    }
+    header.createDiv({
       cls: "zs-meta",
       text:
+        t("sourceCount") +
+        keys.length +
+        " · " +
         t("words") +
         (text
           .replace(/\]\([^)]+\)|\[@[^\]]+\]|^---[\s\S]*?\n---/g, "")
@@ -315,16 +359,33 @@ export class Sources extends ItemView {
         t("citations") +
         list.length,
     });
-    const copy = el.createEl("button", { text: t("copy") });
-    copy.onclick = () => {
-      const area =
-        el.querySelector("textarea") ||
-        el.createEl("textarea", { attr: { "aria-label": t("copy") } });
+    const tools = header.createDiv("zs-source-tools");
+    if (bibliography.size) {
+      const copy = tools.createEl("button", {
+        text: t("sourceSelect"),
+        attr: { title: t("copy"), "aria-expanded": "false" },
+      });
+      const box = header.createDiv("zs-copy");
+      box.hidden = true;
+      const area = box.createEl("textarea", {
+        attr: { "aria-label": t("copy"), rows: "4" },
+      });
       area.readOnly = true;
       area.value = [...bibliography.values()].join("\n");
-      area.focus();
-      area.select();
-    };
+      box.createDiv({ cls: "zs-meta", text: t("copyHint") });
+      copy.onclick = () => {
+        box.hidden = !box.hidden;
+        copy.setAttribute("aria-expanded", String(!box.hidden));
+        if (!box.hidden) {
+          area.focus();
+          area.select();
+        }
+      };
+    }
+    if (!this.plugin.catalog) {
+      el.createDiv({ cls: "zs-empty", text: this.plugin.statusEl.getText() });
+      return;
+    }
     for (const key of keys) {
       const item = this.plugin.items.get(key),
         row = el.createDiv("zs-entry");
@@ -342,24 +403,29 @@ export class Sources extends ItemView {
           cls: "zs-meta",
           text: t("fragmentWarning"),
         });
-      let i = 0;
-      row.createEl("button", { text: t("mentions") + cites.length }).onclick =
-        () => {
-          const c = cites[i++ % cites.length];
-          note.editor.setSelection(
-            note.editor.offsetToPos(c.from),
-            note.editor.offsetToPos(c.to),
-          );
-          note.editor.focus();
-        };
+      const controls = row.createDiv("zs-formats");
+      controls.createEl("button", {
+        text: t("mentions") + cites.length,
+        attr: { title: t("nextMention") },
+      }).onclick = () => {
+        const i = this.positions.get(key) ?? 0;
+        const c = cites[i % cites.length];
+        this.positions.set(key, (i + 1) % cites.length);
+        note.editor.setSelection(
+          note.editor.offsetToPos(c.from),
+          note.editor.offsetToPos(c.to),
+        );
+        note.editor.focus();
+      };
       const versions = item ? versionLabels(item) : [];
       for (const [index, file] of (item?.files || []).entries())
-        row.createEl("button", {
+        controls.createEl("button", {
           text: versions[index],
           attr: { title: file.path.split(/[\\/]/).pop()! },
         }).onclick = () =>
           void this.plugin.open(item!, { attachment: file.key });
     }
+    el.scrollTop = scroll;
   }
 }
 class BibliographyWidget extends WidgetType {

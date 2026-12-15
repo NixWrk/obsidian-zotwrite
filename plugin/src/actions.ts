@@ -30,7 +30,7 @@ function button(
   });
   setIcon(el.createSpan(), icon);
   if (!compact) el.createSpan({ text: label, cls: "zs-action-label" });
-  setTooltip(el, label);
+  if (icon !== "sliders-horizontal") setTooltip(el, label);
   el.onclick = run;
   return el;
 }
@@ -64,9 +64,29 @@ export class Actions {
             p.last = note;
           }
         };
-        this.toolbar(root);
+        const style = this.toolbar(root);
+        let previous: string | undefined;
+        let styles = p.styles.local;
         const update = () => {
           root.hidden = !file() || !p.settings.toolbar;
+          if (root.hidden) return;
+          const key = p.styleKey(file()) || baseStyle;
+          if (key === previous && styles === p.styles.local) return;
+          previous = key;
+          styles = p.styles.local;
+          const name =
+            key === baseStyle
+              ? t("gostShort")
+              : styles.get(key)?.name ||
+                key
+                  .split("/")
+                  .pop()
+                  ?.replace(/\.csl$/i, "") ||
+                key;
+          style.querySelector(".zs-action-label")?.setText(name);
+          const title = t("settings") + " · " + name;
+          style.setAttribute("aria-label", title);
+          style.title = title;
         };
         update();
         return { dom: root, top: true, update };
@@ -79,14 +99,12 @@ export class Actions {
     button(bar, "list-ordered", t("sources"), () => void this.sources());
     button(bar, "file-output", "Word", (e) => this.word(e));
     button(bar, "list-checks", t("check"), () => this.check(), true);
-    button(
-      bar,
-      "sliders-horizontal",
-      t("settings"),
-      () => new Preferences(this.p).open(),
-      true,
+    const style = button(bar, "sliders-horizontal", t("settings"), () =>
+      new Preferences(this.p).open(),
     );
+    style.addClass("zs-style-button");
     button(bar, "refresh-cw", t("syncMenu"), (e) => this.syncMenu(e), true);
+    return style;
   }
   syncMenu(event: MouseEvent) {
     const menu = new Menu();
