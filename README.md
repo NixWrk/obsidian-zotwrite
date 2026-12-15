@@ -2,7 +2,7 @@
 
 **Cite Zotero papers as you write in Obsidian.** Read PDFs and HTML beside your draft. Select a passage to insert the quote, a citation and a link back to the source.
 
-[Install](#install) · [English guide](plugin/README.md) · [Русский](plugin/README.ru.md) · [Latest release](https://github.com/NixWrk/obsidian-zotwrite/releases/latest)
+[Install](#install) · [English guide](plugin/README.md) · [Русский](plugin/README.ru.md) · [План развития](docs/ROADMAP.ru.md) · [Latest release](https://github.com/NixWrk/obsidian-zotwrite/releases/latest)
 
 ![A note with the inserted quotation on the left, its highlighted HTML source in the middle and a Zotero collection on the right](docs/preview-en.png)
 
