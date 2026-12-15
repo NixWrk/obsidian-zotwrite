@@ -1,10 +1,15 @@
 import { t } from "./i18n";
-import { ItemView, WorkspaceLeaf, Notice, MarkdownView } from "obsidian";
-import { promises as fs } from "node:fs";
+import {
+  type ViewStateResult,
+  ItemView,
+  WorkspaceLeaf,
+  Notice,
+  MarkdownView,
+} from "obsidian";
+import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import {
   type Item,
-  type Attachment,
   type Clip,
   type Mark,
   cslTitle,
@@ -22,10 +27,14 @@ import {
 } from "./source-map";
 import { openPdf } from "./pdf";
 import type ZotWrite from "./main";
+type ReaderState = Partial<Omit<Mark, "page">> & {
+  item?: string;
+  page?: string | number;
+};
 export const READER = "zotwrite-article";
 export class Reader extends ItemView {
   item?: Item;
-  state: any = {};
+  state: ReaderState = {};
   seq = 0;
   dispose?: () => void;
   constructor(
@@ -50,7 +59,7 @@ export class Reader extends ItemView {
     this.seq++;
     this.dispose?.();
   }
-  async setState(state: any, result: any) {
+  async setState(state: ReaderState, result: ViewStateResult) {
     await super.setState(state, result);
     this.state = state;
     if (!this.plugin.catalog) {
@@ -59,7 +68,7 @@ export class Reader extends ItemView {
     }
     await this.show(state);
   }
-  async show(state: any) {
+  async show(state: ReaderState) {
     this.dispose?.();
     const token = ++this.seq;
     const root = this.contentEl;
@@ -138,7 +147,7 @@ export class Reader extends ItemView {
     };
     try {
       if (file.kind === "html") {
-        const raw = await fs.readFile(file.path, "utf8");
+        const raw = await readFile(file.path, "utf8");
         if (this.seq !== token) return;
         const rendered = renderHtml(article, raw, file.key);
         sourceMap = rendered.sourceMap;
@@ -195,7 +204,7 @@ export class Reader extends ItemView {
           if (source && partner) {
             const [raw, original] = await Promise.all(
               [source, partner].map((f) =>
-                fs.readFile(f.path, "utf8").catch(() => ""),
+                readFile(f.path, "utf8").catch(() => ""),
               ),
             );
             if (token !== this.seq) return;
@@ -245,7 +254,10 @@ export class Reader extends ItemView {
               ),
             ) * zoom;
           const viewport = page.getViewport({ scale }),
-            ratio = Math.min(2, window.devicePixelRatio || 1);
+            ratio = Math.min(
+              2,
+              article.ownerDocument.defaultView?.devicePixelRatio || 1,
+            );
           if (current !== version || token !== this.seq) return;
           pageNo.value = String(n);
           count.setText("/ " + pdf.numPages);
@@ -265,7 +277,7 @@ export class Reader extends ItemView {
             disableNormalization: true,
           });
           const painting = page.render({
-            canvasContext: canvas.getContext("2d"),
+            canvasContext: canvas.getContext("2d")!,
             viewport,
             transform: [ratio, 0, 0, ratio, 0, 0],
           });
@@ -303,7 +315,7 @@ export class Reader extends ItemView {
               const pos = (i: number) =>
                 content.items
                   .slice(0, i)
-                  .reduce((sum, t) => sum + (t.str?.length || 0), 0);
+                  .reduce((sum, t) => sum + ("str" in t ? t.str.length : 0), 0);
               sel = pos(a) + b + "," + (pos(c) + d);
             }
             if (!highlight(layer, sel)) new Notice(t("noSelection"));
@@ -371,7 +383,7 @@ export class Reader extends ItemView {
   bind(article: HTMLElement, capture: () => Clip | undefined) {
     const doc = article.ownerDocument,
       win = doc.defaultView!;
-    const handle = doc.createElement("button");
+    const handle = doc.createDocumentFragment().createEl("button");
     handle.textContent = t("quote");
     handle.title = t("quoteHint");
     handle.onkeydown = (e) => {
@@ -435,7 +447,7 @@ export class Reader extends ItemView {
         .find(
           (v) => v.getMode() === "source" && v.containerEl.contains(target),
         );
-      const pos = (view?.editor as any)?.cm?.posAtCoords({
+      const pos = view?.editor.cm?.posAtCoords({
         x: e.clientX,
         y: e.clientY,
       });
@@ -446,7 +458,7 @@ export class Reader extends ItemView {
         new Notice(t("drop"));
         return;
       }
-      this.plugin.insert(dest, selected.item, selected, pos);
+      this.plugin.insert(dest, selected.item, selected, pos ?? undefined);
     };
     handle.onpointercancel = clear;
     const copy = (e: ClipboardEvent) => {
@@ -459,6 +471,12 @@ export class Reader extends ItemView {
       e.stopPropagation();
       this.plugin.rememberCopy(c, token);
     };
+    const dismiss = (e: FocusEvent) => {
+      if ((e.target as Element)?.closest?.(".modal-container,.prompt,.menu"))
+        clear();
+    };
+    win.addEventListener("focusin", dismiss, true);
+    win.addEventListener("contextmenu", clear, true);
     win.addEventListener("pointerdown", start, true);
     win.addEventListener("pointerup", refresh, true);
     article.addEventListener("copy", copy, true);
@@ -466,6 +484,8 @@ export class Reader extends ItemView {
     pane.addEventListener("scroll", clear);
     return () => {
       clear();
+      win.removeEventListener("focusin", dismiss, true);
+      win.removeEventListener("contextmenu", clear, true);
       win.removeEventListener("pointerdown", start, true);
       win.removeEventListener("pointerup", refresh, true);
       article.removeEventListener("copy", copy, true);

@@ -1,7 +1,9 @@
 import init from "sql.js";
 let engine: ReturnType<typeof init>;
-self.onmessage = async ({ data }) => {
-  if (data.wasm) {
+self.onmessage = async ({
+  data,
+}: MessageEvent<{ wasm: ArrayBuffer } | { db: Uint8Array; sql: string[] }>) => {
+  if ("wasm" in data) {
     engine = init({ wasmBinary: data.wasm });
     return;
   }

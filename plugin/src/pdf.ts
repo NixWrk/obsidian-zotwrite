@@ -1,17 +1,17 @@
 import { createHash } from "node:crypto";
 import { t } from "./i18n";
 import { loadPdfJs } from "obsidian";
-import { promises as fs } from "node:fs";
+import { readFile, stat } from "node:fs/promises";
 import { pageText, type Index } from "./match";
 import type { Attachment } from "./model";
 export async function openPdf(f: Attachment, expectedHash?: string) {
-  const data = new Uint8Array(await fs.readFile(f.path));
+  const data = new Uint8Array(await readFile(f.path));
   if (
     expectedHash &&
     createHash("sha256").update(data).digest("hex") !== expectedHash
   )
     throw Error(t("mapMismatch"));
-  const js = await loadPdfJs();
+  const js = (await loadPdfJs()) as typeof import("pdfjs-dist");
   const task = js.getDocument({
     data,
     isEvalSupported: false,
@@ -31,8 +31,8 @@ export class IndexCache {
   cache = new Map<string, Promise<Index>>();
   closed = false;
   async get(file: Attachment) {
-    const stat = await fs.stat(file.path);
-    const key = file.key + file.path + stat.mtimeMs + ":" + stat.size;
+    const info = await stat(file.path);
+    const key = file.key + file.path + info.mtimeMs + ":" + info.size;
     if (!this.cache.has(key)) {
       if (this.cache.size >= 4)
         this.cache.delete(this.cache.keys().next().value!);
@@ -57,7 +57,7 @@ export class IndexCache {
           ...pageText(data.items),
         });
         page.cleanup();
-        if (i % 4 === 0) await new Promise((r) => setTimeout(r, 0));
+        if (i % 4 === 0) await new Promise((r) => window.setTimeout(r, 0));
       }
       return { attachment: file.key, pages };
     } finally {

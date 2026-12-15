@@ -17,7 +17,7 @@ export function parse(text: string) {
       hidden,
     );
   const found: Citation[] = [];
-  for (const m of body.matchAll(/\[@[^\[\]\n]+\]/gu)) {
+  for (const m of body.matchAll(/\[@[^[\]\n]+\]/gu)) {
     const parts = m[0]
       .slice(1, -1)
       .split(/\s*;\s*/)
@@ -28,8 +28,8 @@ export function parse(text: string) {
       );
     if (parts.some((x) => !x)) continue;
     found.push({
-      from: m.index!,
-      to: m.index! + m[0].length,
+      from: m.index,
+      to: m.index + m[0].length,
       raw: m[0],
       keys: parts.map((x) => x![1]),
       pages: parts.map((x) => x![2] || ""),

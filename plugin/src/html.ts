@@ -1,7 +1,8 @@
+import { parseArticle, articleNode, displayTag } from "./article-dom";
 import { readMap } from "./source-map";
 import katex from "katex";
 import { gunzipSync } from "node:zlib";
-import { esc, clean, link, fold, type Mark } from "./model";
+import { esc, link, fold, type Mark } from "./model";
 export function formula(src: string) {
   const s = src.trim();
   const block = s.startsWith("\\[") || s.startsWith("$$");
@@ -15,21 +16,10 @@ export function formula(src: string) {
     md: block ? "\n\n$$\n" + tex + "\n$$\n\n" : "$" + tex + "$",
   };
 }
-const allowed = new Set(
-  "article main header section div p span h1 h2 h3 h4 h5 h6 strong em b i blockquote small br sub sup table caption thead tbody tr th td ul ol li pre code figure figcaption dl dt dd hr".split(
-    " ",
-  ),
-);
-const skip = new Set(
-  "script style noscript iframe object embed form button nav footer head title template svg audio video canvas link meta select textarea".split(
-    " ",
-  ),
-);
 export function renderHtml(root: HTMLElement, source: string, fileKey: string) {
   const doc = root.ownerDocument,
-    t = doc.createElement("template");
-  t.innerHTML = source;
-  const sourceMap = readMap(doc, source, t.content);
+    article = parseArticle(doc, source);
+  const sourceMap = readMap(doc, source, article);
   function bindBlock(src: HTMLElement, el: HTMLElement) {
     const id = src.getAttribute("data-z2m-block-id");
     if (id && sourceMap?.blocks.has(id)) el.dataset.z2mBlockId = id;
@@ -50,12 +40,10 @@ export function renderHtml(root: HTMLElement, source: string, fileKey: string) {
     const src = node as HTMLElement,
       tag = src.localName;
     if (
-      skip.has(tag) ||
       src.hidden ||
       (src.getAttribute("aria-hidden") === "true" &&
         tag !== "img" &&
-        !src.querySelector("img")) ||
-      /(?:^|;)\s*display\s*:\s*none/i.test(src.getAttribute("style") || "")
+        !src.querySelector("img"))
     )
       return;
     const raw =
@@ -68,7 +56,7 @@ export function renderHtml(root: HTMLElement, source: string, fileKey: string) {
         : "");
     if (raw) {
       const f = formula(raw);
-      const math = doc.createElement("span");
+      const math = articleNode(doc, "span");
       math.className = f.block ? "zs-math zs-block" : "zs-math";
       math.dataset.md = f.md;
       bindBlock(src, math);
@@ -89,13 +77,13 @@ export function renderHtml(root: HTMLElement, source: string, fileKey: string) {
       return;
     }
     if (tag === "img") {
-      const data = src.getAttribute("src") || "";
+      const data = src.dataset.image || "";
       if (
         /^data:image\/(?:jpeg|jpg|gif|png|webp|avif|svg\+xml);base64,/i.test(
           data,
         )
       ) {
-        const img = doc.createElement("img");
+        const img = articleNode(doc, "img");
         img.loading = "lazy";
         bindBlock(src, img);
         img.alt = src.getAttribute("alt") || "";
@@ -117,11 +105,11 @@ export function renderHtml(root: HTMLElement, source: string, fileKey: string) {
         parent.append(src.getAttribute("alt")!);
       return;
     }
-    let el = doc.createElement(allowed.has(tag) ? tag : "span");
+    const el = articleNode(doc, displayTag(tag));
     bindBlock(src, el);
     if (tag === "p" && src.id) el.dataset.sourceId = src.id;
     if (tag === "table") {
-      const wrapper = doc.createElement("div");
+      const wrapper = articleNode(doc, "div");
       wrapper.className = "zs-table";
       parent.append(wrapper);
       parent = wrapper;
@@ -146,7 +134,7 @@ export function renderHtml(root: HTMLElement, source: string, fileKey: string) {
     for (const ch of src.childNodes) visit(ch, el);
     parent.append(el);
   };
-  const main = t.content.querySelector("article,main") || t.content;
+  const main = article.querySelector("article,main") || article.body;
   for (const n of main.childNodes) visit(n, root);
   for (const id of targets.keys()) {
     const m = /^(?:ref|bib|b|r)[-_.:]?0*(\d{1,4})$/i.exec(id);
@@ -164,7 +152,7 @@ export function linkNumbers(
 ) {
   return esc(text).replace(
     /\\\[(\d{1,4}(?:\s*[,;–—-]\s*\d{1,4})*)\\\]/gu,
-    (_, s) =>
+    (_, s: string) =>
       "\\[" +
       s.replace(/\d+/g, (n) =>
         refs.has(n) ? "[" + n + "](" + link(vault, key, refs.get(n)!) + ")" : n,
@@ -208,7 +196,7 @@ export function serialize(range: Range, fn: (s: string) => string = esc) {
       // Some converters emit the equation number as its own display block.
       .replace(
         /\$\$\n([^$]+?)\n\$\$\s+\$\$\n\((\d+(?:[.-]\d+)*)\)\n\$\$/g,
-        (raw, eq, n) =>
+        (raw, eq: string, n: string) =>
           eq.includes("\\tag") ? raw : "$$\n" + eq + "\\tag{" + n + "}\n$$",
       )
       .trim()
@@ -240,7 +228,7 @@ export function highlight(root: HTMLElement, selector: string) {
     i += n;
   }
   for (const r of parts) {
-    const mark = root.ownerDocument.createElement("mark");
+    const mark = articleNode(root.ownerDocument, "mark");
     mark.className = "zs-hit";
     r.surroundContents(mark);
   }
@@ -253,13 +241,12 @@ export function restoreMath(
   quote: string,
   html: string,
   fn: (s: string) => string,
+  doc: Document,
 ) {
-  const t = document.createElement("template");
-  t.innerHTML = html;
   const starts = fold(quote);
   if (starts.length < 72) return;
   const choices: string[] = [];
-  for (const p of t.content.querySelectorAll("p")) {
+  for (const p of parseArticle(doc, html).querySelectorAll("p")) {
     if (!p.querySelector("[data-z2m-tex]")) continue;
     const data = Array.from(
       p.querySelectorAll<HTMLElement>("[data-z2m-tex]"),

@@ -11,10 +11,10 @@ import {
   TFile,
   normalizePath,
 } from "obsidian";
-import { promises as fs } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { compactDocx } from "./compact";
 declare const ZOTWRITE_PANDOC: boolean;
-import { scan } from "./catalog";
+import { scan, type CatalogRows } from "./catalog";
 
 import {
   bind,
@@ -125,7 +125,7 @@ export default class ZotWrite extends Plugin {
     this.memo = undefined;
   }
   styleKey(file?: TFile | null) {
-    const key =
+    const key: unknown =
       file && this.app.metadataCache.getFileCache(file)?.frontmatter?.csl;
     return typeof key === "string" && key ? key : this.settings.csl;
   }
@@ -161,7 +161,7 @@ export default class ZotWrite extends Plugin {
     try {
       if (style) value = renderCitations(found, this.items, style, this.locale);
     } catch (e) {
-      this.warn(t("cslError") + e);
+      this.warn(t("cslError") + String(e));
     }
     this.memo = { key, value };
     return value;
@@ -195,7 +195,6 @@ export default class ZotWrite extends Plugin {
     this.addCommand({
       id: "search",
       name: t("find"),
-      hotkeys: [{ modifiers: ["Mod", "Shift"], key: "J" }],
       callback: search,
     });
     this.actions.sources = async () => {
@@ -301,7 +300,7 @@ export default class ZotWrite extends Plugin {
       }),
     );
     this.registerEvent(
-      w.on("editor-paste", (evt, editor, info) => {
+      w.on("editor-paste", (evt, editor) => {
         const c = this.copied;
         if (!c || !evt.clipboardData || evt.defaultPrevented) return;
         if (evt.clipboardData.getData("application/x-zotwrite") !== c.token)
@@ -315,14 +314,21 @@ export default class ZotWrite extends Plugin {
         this.insert(dest, c.clip.item, c.clip);
       }),
     );
-    const follow = (params: any) => {
+    const follow = (params: Record<string, string>) => {
       const item = this.catalog?.items.find((i) => i.key === params.item);
-      if (item && params.attachment) void this.open(item, params);
+      if (item && params.attachment)
+        void this.open(item, { ...params, attachment: params.attachment });
       else new Notice(t("missingSource"));
     };
     this.registerObsidianProtocolHandler("zotwrite-fragment", follow);
     this.registerObsidianProtocolHandler("science-fragment", follow);
-    if (!(this.app as any).plugins?.enabledPlugins?.has("zotlit"))
+    if (
+      !(
+        this.app as typeof this.app & {
+          plugins?: { enabledPlugins: Set<string> };
+        }
+      ).plugins?.enabledPlugins?.has("zotlit")
+    )
       this.registerObsidianProtocolHandler("zotlit-fragment", follow);
     this.registerDomEvent(
       w.containerEl,
@@ -336,9 +342,9 @@ export default class ZotWrite extends Plugin {
             ".cm-underline,.cm-link,.cm-url,.external-link",
           )
         ) {
-          const editor = this.note()?.editor as any;
+          const editor = this.note()?.editor;
           const pos = editor?.posAtMouse?.(e);
-          href = pos && editor.getClickableTokenAt(pos)?.text;
+          href = pos && editor?.getClickableTokenAt?.(pos)?.text;
         }
         if (
           !href ||
@@ -368,7 +374,7 @@ export default class ZotWrite extends Plugin {
       );
       for (const p of el.querySelectorAll("p"))
         if (/^:::\s*\{#refs\}\s*:::$/.test(p.textContent?.trim() || "")) {
-          const div = document.createElement("div");
+          const div = el.ownerDocument.createDocumentFragment().createDiv();
           for (const [key, value] of bibliography) {
             const line = div.createEl("p", { text: value });
             line.id = "zs-" + key;
@@ -376,7 +382,7 @@ export default class ZotWrite extends Plugin {
           }
           p.replaceWith(div);
         }
-      const walker = document.createTreeWalker(el, 4);
+      const walker = el.ownerDocument.createTreeWalker(el, 4);
       const nodes: Text[] = [];
       while (walker.nextNode())
         if (
@@ -392,7 +398,7 @@ export default class ZotWrite extends Plugin {
           if (!label) continue;
           const hit = node.splitText(c.from);
           hit.splitText(c.to - c.from);
-          const a = el.ownerDocument.createElement("a");
+          const a = el.ownerDocument.createDocumentFragment().createEl("a");
           a.textContent = label;
           this.citationLink(a, c.keys);
           hit.replaceWith(a);
@@ -415,7 +421,7 @@ export default class ZotWrite extends Plugin {
     this.schedule();
     for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
       const view = leaf.view as MarkdownView;
-      (view.editor as any)?.cm?.dispatch({});
+      view.editor?.cm?.dispatch({});
       if (view.getMode() === "preview") view.previewMode?.rerender(true);
     }
   }
@@ -435,13 +441,15 @@ export default class ZotWrite extends Plugin {
             );
             this.worker = new Worker(src);
             this.worker.postMessage({
-              wasm: asset("sql-wasm.wasm"),
+              wasm: new Uint8Array(asset("sql-wasm.wasm")).buffer,
             });
           }
           const w = this.worker;
-          return new Promise<any[][][]>((ok, fail) => {
-            w.onmessage = (e) =>
-              e.data.error ? fail(Error(e.data.error)) : ok(e.data.rows);
+          return new Promise<CatalogRows>((ok, fail) => {
+            w.onmessage = (
+              e: MessageEvent<{ error: string } | { rows: CatalogRows }>,
+            ) =>
+              "error" in e.data ? fail(Error(e.data.error)) : ok(e.data.rows);
             w.onerror = (e) => fail(Error(e.message));
             w.postMessage({ db, sql });
           });
@@ -611,7 +619,7 @@ export default class ZotWrite extends Plugin {
     const changes = [{ from, to, insert: initial + after }];
     if (suffix)
       changes.push({ from: text.length, to: text.length, insert: suffix });
-    const cm = (editor as any).cm;
+    const cm = editor.cm;
     cm.dispatch({
       changes,
       selection: { anchor: from + initial.length },
@@ -632,8 +640,9 @@ export default class ZotWrite extends Plugin {
           for (const f of item.files.filter((f) => f.kind === "html")) {
             const restored = restoreMath(
               clip.plain,
-              await fs.readFile(f.path, "utf8"),
+              await readFile(f.path, "utf8"),
               format,
+              view.containerEl.ownerDocument,
             );
             if (restored) candidates.add(restored);
           }
@@ -649,7 +658,7 @@ export default class ZotWrite extends Plugin {
           async (f) =>
             readMap(
               view.containerEl.ownerDocument,
-              await fs.readFile(f.path, "utf8"),
+              await readFile(f.path, "utf8"),
             ),
           inspectPdf,
         );
@@ -707,10 +716,7 @@ export default class ZotWrite extends Plugin {
           );
           const matches = new Map<string, Hit>();
           for (const original of originals) {
-            const orig = align(
-              context,
-              await fs.readFile(original.path, "utf8"),
-            );
+            const orig = align(context, await readFile(original.path, "utf8"));
             if (!orig || !/[a-z]{3}/i.test(orig) || /[а-яё]{3}/i.test(orig))
               continue;
             const translated = findParagraph(orig, indices, item.csl.page);
@@ -725,7 +731,7 @@ export default class ZotWrite extends Plugin {
           new Notice(t("noMatch"));
           return;
         }
-        const ix = indices.find((x) => x.attachment === hit!.attachment)!;
+        const ix = indices.find((x) => x.attachment === hit.attachment)!;
         const end =
           hit.end === hit.page
             ? hit.stop
@@ -785,7 +791,8 @@ export default class ZotWrite extends Plugin {
     let text = view.editor.getValue();
     if (parse(text).length) text += refsSuffix(text);
     const input = wordInput(text, this.items, profile);
-    const meta = this.app.metadataCache.getFileCache(file)?.frontmatter || {};
+    const meta: Record<string, unknown> =
+      this.app.metadataCache.getFileCache(file)?.frontmatter || {};
     const styleFile = meta.csl;
     const parts = async (key: string, fallback: string) => {
       const sources = Object.hasOwn(meta, key) ? meta[key] : fallback;
@@ -856,8 +863,9 @@ export default class ZotWrite extends Plugin {
         const wasm = asset("pandoc.wasm");
         const lua = asset("live.lua").toString("utf8");
         doc = await new Promise((ok, fail) => {
-          worker.onmessage = (e) =>
-            e.data.error ? fail(Error(e.data.error)) : ok(e.data);
+          worker.onmessage = (
+            e: MessageEvent<{ error: string } | typeof doc>,
+          ) => ("error" in e.data ? fail(Error(e.data.error)) : ok(e.data));
           worker.onerror = (e) => fail(Error(e.message));
           worker.postMessage({
             language,

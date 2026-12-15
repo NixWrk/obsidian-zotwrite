@@ -1,5 +1,5 @@
 import { t } from "./i18n";
-import fs from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { homedir } from "node:os";
 import { createHash } from "node:crypto";
@@ -18,41 +18,53 @@ type Profile = {
 export function profiles(
   folder = path.join(process.env.APPDATA || homedir(), "Zotero", "Zotero"),
 ) {
-  const sections = parse(
-    fs
-      .readFileSync(path.join(folder, "profiles.ini"), "utf8")
-      .replace(/^\uFEFF/, ""),
+  const sections: Record<string, unknown> = parse(
+    readFileSync(path.join(folder, "profiles.ini"), "utf8").replace(
+      /^\uFEFF/,
+      "",
+    ),
   );
   const result: Profile[] = [];
-  for (const [k, p] of Object.entries<any>(sections)) {
-    if (!k.startsWith("Profile") || !p.Path) continue;
+  for (const [k, p] of Object.entries(sections)) {
+    if (
+      !k.startsWith("Profile") ||
+      !p ||
+      typeof p !== "object" ||
+      !("Path" in p) ||
+      typeof p.Path !== "string" ||
+      !p.Path
+    )
+      continue;
     const home = path.resolve(folder, p.Path),
       prefs = path.join(home, "prefs.js");
-    const data: Record<string, any> = {};
-    if (fs.existsSync(prefs))
-      for (const m of fs
-        .readFileSync(prefs, "utf8")
-        .matchAll(
-          /^user_pref\("extensions\.zotero\.(dataDir|useDataDir|baseAttachmentPath)",\s*(.+)\);/gm,
-        ))
+    const data: Record<string, unknown> = {};
+    if (existsSync(prefs))
+      for (const m of readFileSync(prefs, "utf8").matchAll(
+        /^user_pref\("extensions\.zotero\.(dataDir|useDataDir|baseAttachmentPath)",\s*(.+)\);/gm,
+      ))
         data[m[1]] = JSON.parse(m[2]);
     let dir = path.resolve(
-      data.useDataDir && data.dataDir
+      data.useDataDir === true &&
+        typeof data.dataDir === "string" &&
+        data.dataDir
         ? data.dataDir
         : path.join(homedir(), "Zotero"),
     );
     if (
-      !fs.existsSync(path.join(dir, "zotero.sqlite")) &&
-      fs.existsSync(path.join(home, "zotero.sqlite"))
+      !existsSync(path.join(dir, "zotero.sqlite")) &&
+      existsSync(path.join(home, "zotero.sqlite"))
     )
       dir = home;
     if (!result.some((p) => p.dir === dir))
       result.push({
-        name: p.Name,
+        name: "Name" in p && typeof p.Name === "string" ? p.Name : k,
         dir,
         home,
-        linked: data.baseAttachmentPath || "",
-        primary: p.Default == "1",
+        linked:
+          typeof data.baseAttachmentPath === "string"
+            ? data.baseAttachmentPath
+            : "",
+        primary: "Default" in p && p.Default === "1",
       });
   }
   return result.sort((a, b) => Number(b.primary) - Number(a.primary));
@@ -60,7 +72,7 @@ export function profiles(
 function fingerprint(db: string) {
   return ["", "-wal", "-journal"]
     .map((ext) => {
-      const s = fs.statSync(db + ext, { throwIfNoEntry: false });
+      const s = statSync(db + ext, { throwIfNoEntry: false });
       return s ? [s.size, s.mtimeMs].join(":") : "";
     })
     .join("|");
@@ -123,15 +135,15 @@ export function snapshot(db: Buffer, wal: Buffer) {
 }
 function readDb(file: string) {
   const before = fingerprint(file);
-  if (fs.existsSync(file + "-journal")) throw Error(t("busy"));
-  const db = fs.readFileSync(file),
-    wal = fs.existsSync(file + "-wal")
-      ? fs.readFileSync(file + "-wal")
+  if (existsSync(file + "-journal")) throw Error(t("busy"));
+  const db = readFileSync(file),
+    wal = existsSync(file + "-wal")
+      ? readFileSync(file + "-wal")
       : Buffer.alloc(0);
   if (before !== fingerprint(file)) throw Error(t("dbChanged"));
   return snapshot(db, wal);
 }
-const fields = {
+const fields: Record<string, string> = {
   publicationTitle: "container-title",
   bookTitle: "container-title",
   proceedingsTitle: "container-title",
@@ -153,7 +165,7 @@ const fields = {
   institution: "publisher",
   series: "collection-title",
 };
-const types = {
+const types: Record<string, string> = {
   journalArticle: "article-journal",
   conferencePaper: "paper-conference",
   bookSection: "chapter",
@@ -167,8 +179,20 @@ const types = {
   patent: "patent",
   dataset: "dataset",
 };
+// Result tuples follow the fixed SELECT list in scan, in worker request order.
+export type CatalogRows = [
+  [string][],
+  [string, string | number][],
+  [number, string, string | null, number | null][],
+  [number, string, number | null, number][],
+  [number, string, number, string][],
+  [number, string, string | number | null][],
+  [number, string, string, string, number][],
+  [number, number][],
+  [number | null, string, number, number, string | null][],
+];
 export async function scan(
-  query: (db: Buffer, sql: string[]) => Promise<any[][][]>,
+  query: (db: Buffer, sql: string[]) => Promise<CatalogRows>,
   previous = "",
   preferred = "",
   folder?: string,
@@ -184,7 +208,7 @@ export async function scan(
   const result: Catalog = {
     stamp,
     items: [],
-    folders: Object.create(null),
+    folders: Object.create(null) as Catalog["folders"],
     profile: "",
     errors: [],
   };
@@ -235,10 +259,11 @@ export async function scan(
       for (const [id, [, , lid]] of folders) {
         const parts: string[] = [],
           seen = new Set();
-        let cur = id;
+        let cur: number | null = id;
         while (cur && folders.has(cur) && !seen.has(cur)) {
           seen.add(cur);
-          const [name, parent] = folders.get(cur)!;
+          const [name, parent]: [string, number | null, number] =
+            folders.get(cur)!;
           parts.unshift(name);
           cur = parent;
         }
@@ -281,15 +306,13 @@ export async function scan(
       }
       for (const [id, role, first, last, mode] of rows[6]) {
         const a = items.get(id);
+        if (!a) continue;
         if (
-          !a ||
-          ![
-            "author",
-            "editor",
-            "translator",
-            "bookAuthor",
-            "inventor",
-          ].includes(role)
+          role !== "inventor" &&
+          role !== "bookAuthor" &&
+          role !== "editor" &&
+          role !== "translator" &&
+          role !== "author"
         )
           continue;
         const field =
@@ -305,7 +328,7 @@ export async function scan(
       for (const [id, folder] of rows[7])
         if (paths.has(folder)) items.get(id)?.folders.push(paths.get(folder)!);
       for (const [id, k, lid, mode, raw] of rows[8]) {
-        const a = items.get(id);
+        const a = id === null ? undefined : items.get(id);
         if (!a || !raw || !/\.(pdf|x?html?)$/i.test(raw)) continue;
         let dest = "";
         if (
@@ -330,7 +353,7 @@ export async function scan(
         if (
           !path.isAbsolute(dest) ||
           /^[/\\]{2}/.test(dest) ||
-          !fs.existsSync(dest)
+          !existsSync(dest)
         )
           continue;
         a.files.push({

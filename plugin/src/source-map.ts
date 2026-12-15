@@ -1,3 +1,4 @@
+import { parseArticle } from "./article-dom";
 import type { Attachment } from "./model";
 
 type Rect = [number, number, number, number];
@@ -34,12 +35,15 @@ function block(el: Element): Block | null {
   if (!["located", "page-only"].includes(status) || !raw || raw.length > 262144)
     return null;
   try {
-    const arr = JSON.parse(raw);
+    const arr: unknown = JSON.parse(raw);
     if (!Array.isArray(arr) || !arr.length || arr.length > 256) return null;
     const spans: Span[] = [];
-    for (const s of arr) {
+    for (const entry of arr as unknown[]) {
+      if (!entry || typeof entry !== "object") return null;
+      const s = entry as Record<string, unknown>;
       if (
-        !Number.isSafeInteger(s?.page) ||
+        typeof s.page !== "number" ||
+        !Number.isSafeInteger(s.page) ||
         s.page < 1 ||
         s.page < (spans.at(-1)?.page ?? 1) ||
         !Array.isArray(s.rects) ||
@@ -64,28 +68,17 @@ function block(el: Element): Block | null {
   }
 }
 
-// A template is inert, including images and scripts. Its parser drops the html
-// tag, so read the actual root attributes separately through another template.
 export function readMap(
   doc: Document,
   raw: string,
-  fragment?: DocumentFragment,
+  article?: Document,
 ): ArticleMap | undefined {
-  const head =
-    /^(?:\s|<!doctype[^>]*>|<!--[\s\S]*?-->)*<html\b((?:[^>"']|"[^"]*"|'[^']*')*)>/i.exec(
-      raw,
-    )?.[1];
-  if (!head || !/data-z2m-map-version/i.test(head)) return;
-  const root = doc.createElement("template");
-  root.innerHTML = "<div" + head + "></div>";
-  const data = (root.content.firstElementChild as HTMLElement)?.dataset;
-  const id = data?.z2mDocumentId || "";
-  if (data?.z2mMapVersion !== "1" || !/^d-[a-f0-9]{64}$/.test(id)) return;
-  if (!fragment) {
-    const template = doc.createElement("template");
-    template.innerHTML = raw;
-    fragment = template.content;
-  }
+  if (!article && !/data-z2m-map-version/i.test(raw)) return;
+  const { documentElement: root, body: fragment } =
+    article ?? parseArticle(doc, raw);
+  const data = root.dataset;
+  const id = data.z2mDocumentId || "";
+  if (data.z2mMapVersion !== "1" || !/^d-[a-f0-9]{64}$/.test(id)) return;
   const blocks = new Map<string, Block>(),
     seen = new Set<string>();
   for (const el of fragment.querySelectorAll("[data-z2m-block-id]")) {
@@ -99,9 +92,7 @@ export function readMap(
   }
   return {
     id,
-    lang: (root.content.firstElementChild?.getAttribute("lang") || "")
-      .toLowerCase()
-      .split("-")[0],
+    lang: (root.getAttribute("lang") || "").toLowerCase().split("-")[0],
     hash: data.z2mSourcePdfSha256 || "",
     blocks,
   };

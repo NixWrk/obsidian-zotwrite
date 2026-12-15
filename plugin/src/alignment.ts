@@ -1,3 +1,4 @@
+import { parseArticle } from "./article-dom";
 import { clean, fold } from "./model";
 import { findPage, pageRange, printed, type Index } from "./match";
 const blocks = "p,li,blockquote";
@@ -116,7 +117,7 @@ function anchored(
   const left = neighbor(-1),
     right = neighbor(1);
   const bracket = left !== undefined && left === right;
-  const j = direct >= 0 ? direct : bracket ? left! : -1;
+  const j = direct >= 0 ? direct : bracket ? left : -1;
   const match = other[j];
   if (
     !match ||
@@ -225,10 +226,9 @@ export function align(
   ctx: NonNullable<ReturnType<typeof translationContext>>,
   html: string,
 ) {
-  const t = ctx.doc.createElement("template");
-  t.innerHTML = html;
+  const article = parseArticle(ctx.doc, html);
   const other = paragraphs(
-    t.content.querySelector("article,main") || t.content,
+    article.querySelector("article,main") || article.body,
   ).map(describe);
   return anchored(ctx, other) ?? alignBlocks(ctx.source, ctx.index, other);
 }

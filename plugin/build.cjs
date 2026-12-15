@@ -90,6 +90,7 @@ let notices =
 for (const dir of [
   "katex",
   "fflate",
+  "parse5",
   "ini",
   "sql.js",
   ...(pandoc ? ["pandoc-wasm", "@bjorn3/browser_wasi_shim"] : []),

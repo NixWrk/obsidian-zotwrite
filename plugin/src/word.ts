@@ -33,7 +33,7 @@ export function wordInput(
   // Pandoc splits trailing prose off display math. Keep a plain number in OMML.
   text = text.replace(
     /(^[ \t]*(?:>[ \t]?)+)?\$\$([\s\S]*?)\$\$/gm,
-    (_, prefix = "", s: string) => {
+    (_, prefix: string = "", s: string) => {
       const m = /\\tag\*?\{([^{}]+)\}/.exec(s);
       if (!m) return _;
       const body = prefix
@@ -56,7 +56,7 @@ export function wordInput(
   if (profile === "local") {
     text = text.replace(
       /obsidian:\/\/(?:zotwrite|science|zotlit)-fragment\?[^)\s]+/g,
-      (url, pos) => {
+      (url, pos: number) => {
         const q = new URL(url).searchParams,
           a = byItem.get(q.get("item") || "");
         const f = a?.files.find((x) => x.key === q.get("attachment"));
@@ -76,13 +76,9 @@ export function wordInput(
               .at(-2) || "";
           const quote = para
             .replace(/^>\s*/gm, "")
-            .replace(/\\([\[\]*_])/g, "$1")
+            .replace(/\\([[\]*_])/g, "$1")
             .trim();
-          if (
-            quote.length >= 12 &&
-            quote.length < 450 &&
-            !/[$\[\]]/.test(quote)
-          )
+          if (quote.length >= 12 && quote.length < 450 && !/[$[\]]/.test(quote))
             dest +=
               "#:~:text=" +
               encodeURIComponent(quote)

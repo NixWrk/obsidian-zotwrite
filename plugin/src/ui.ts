@@ -1,5 +1,5 @@
 import { t } from "./i18n";
-import { globalOptions } from "./actions";
+import { globalDefinitions } from "./actions";
 import { StateField, type EditorState } from "@codemirror/state";
 import {
   App,
@@ -257,7 +257,7 @@ export class Suggest extends EditorSuggest<Item> {
       query: q[1],
     };
   }
-  getSuggestions(ctx) {
+  getSuggestions(ctx: import("obsidian").EditorSuggestContext) {
     return [...new Set(this.plugin.items.values())]
       .filter((a) => a.search.includes(ctx.query.toLowerCase()))
       .slice(0, 12);
@@ -382,7 +382,7 @@ class BibliographyWidget extends WidgetType {
     return JSON.stringify(this.entries) === JSON.stringify(other.entries);
   }
   toDOM(view: EditorView) {
-    const root = view.dom.ownerDocument.createElement("div");
+    const root = view.dom.ownerDocument.createDocumentFragment().createDiv();
     root.className = "zs-bibliography";
     for (const [key, text] of this.entries) {
       const line = root.createDiv({ text });
@@ -442,7 +442,7 @@ class CiteWidget extends WidgetType {
     );
   }
   toDOM(view: EditorView) {
-    const el = view.dom.ownerDocument.createElement("span");
+    const el = view.dom.ownerDocument.createDocumentFragment().createSpan();
     el.className = this.missing ? "zs-missing" : "zs-citation";
     el.textContent = this.label;
     if (!this.missing) this.plugin.citationLink(el, this.keys);
@@ -481,11 +481,11 @@ export function live(plugin: ZotWrite) {
     referencePreview(plugin),
     ViewPlugin.fromClass(
       class {
-        decorations;
+        decorations: DecorationSet;
         constructor(view: EditorView) {
           this.decorations = build(view);
         }
-        update(update) {
+        update(update: import("@codemirror/view").ViewUpdate) {
           if (
             update.docChanged ||
             update.selectionSet ||
@@ -506,10 +506,7 @@ export class Options extends PluginSettingTab {
   ) {
     super(app, plugin);
   }
-  display() {
-    const root = this.containerEl,
-      p = this.plugin;
-    root.empty();
-    globalOptions(root, p);
+  getSettingDefinitions() {
+    return globalDefinitions(this.plugin);
   }
 }

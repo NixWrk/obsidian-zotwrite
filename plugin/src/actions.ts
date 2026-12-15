@@ -10,6 +10,7 @@ import {
   TFile,
   TFolder,
   type DropdownComponent,
+  type SettingDefinitionRender,
 } from "obsidian";
 import { showPanel } from "@codemirror/view";
 import type ZotWrite from "./main";
@@ -49,7 +50,9 @@ export class Actions {
     );
     p.registerEditorExtension(
       showPanel.of((view) => {
-        const root = view.dom.ownerDocument.createElement("div");
+        const root = view.dom.ownerDocument
+          .createDocumentFragment()
+          .createDiv();
         root.className = "zs-strip";
         const info = () => view.state.field(editorInfoField, false);
         const file = () => info()?.file;
@@ -231,22 +234,29 @@ function fileOption(
     });
 }
 
-export function globalOptions(root: HTMLElement, p: ZotWrite) {
+export function globalDefinitions(p: ZotWrite) {
+  const rows: (Omit<SettingDefinitionRender, "render"> & {
+    render: (setting: Setting) => void;
+  })[] = [];
   const toggle = (
     name: string,
     key: "openOnStart" | "toolbar",
     desc: string,
   ) => {
-    new Setting(root)
-      .setName(name)
-      .setDesc(desc)
-      .addToggle((t) =>
-        t.setValue(p.settings[key]).onChange(async (v) => {
-          p.settings[key] = v;
-          await p.persist();
-          p.update();
-        }),
-      );
+    rows.push({
+      name,
+      desc,
+      id: key,
+      render(setting) {
+        setting.addToggle((t) =>
+          t.setValue(p.settings[key]).onChange(async (v) => {
+            p.settings[key] = v;
+            await p.persist();
+            p.update();
+          }),
+        );
+      },
+    });
   };
   toggle(t("toolbar"), "toolbar", t("toolbarHint"));
   toggle(t("autoStart"), "openOnStart", t("autoStartHint"));
@@ -256,47 +266,67 @@ export function globalOptions(root: HTMLElement, p: ZotWrite) {
     ["before", t("cover")],
     ["after", t("appendix")],
   ] as const) {
-    new Setting(root).setName(name).addDropdown((d) => {
-      d.addOption(
-        "",
-        key === "csl"
-          ? baseLabel()
-          : key === "template"
-            ? t("defaultChoice")
-            : t("none"),
-      );
-      if (key === "csl") {
-        for (const [val, label] of p.styles.choices())
-          if (val !== baseStyle) d.addOption(val, label);
-      }
-      fileOption(
-        p,
-        d,
-        key === "csl" ? "csl" : "docx",
-        p.settings[key],
-        async (v) => {
-          if (key === "csl" && v) await p.styles.load(v);
-          const previous = p.settings[key];
-          p.settings[key] = v;
-          try {
-            await p.resources();
-            await p.persist();
-            p.update();
-          } catch (e) {
-            p.settings[key] = previous;
-            await p.resources();
-            throw e;
+    rows.push({
+      name,
+      id: key,
+      render(setting) {
+        setting.addDropdown((d) => {
+          d.addOption(
+            "",
+            key === "csl"
+              ? baseLabel()
+              : key === "template"
+                ? t("defaultChoice")
+                : t("none"),
+          );
+          if (key === "csl") {
+            for (const [val, label] of p.styles.choices())
+              if (val !== baseStyle) d.addOption(val, label);
           }
-        },
-      );
+          fileOption(
+            p,
+            d,
+            key === "csl" ? "csl" : "docx",
+            p.settings[key],
+            async (v) => {
+              if (key === "csl" && v) await p.styles.load(v);
+              const previous = p.settings[key];
+              p.settings[key] = v;
+              try {
+                await p.resources();
+                await p.persist();
+                p.update();
+              } catch (e) {
+                p.settings[key] = previous;
+                await p.resources();
+                throw e;
+              }
+            },
+          );
+        });
+      },
     });
   }
-  new Setting(root)
-    .setName(t("catalog"))
-    .setDesc(p.statusEl.getText() + t("catalogHint"))
-    .addButton((b) =>
-      b.setButtonText(t("refresh")).onClick(() => p.actions.reload()),
-    );
+  rows.push({
+    name: t("catalog"),
+    id: "catalog",
+    desc: t("catalogHint"),
+    render(setting) {
+      setting
+        .setDesc(p.statusEl.getText() + t("catalogHint"))
+        .addButton((b) =>
+          b.setButtonText(t("refresh")).onClick(() => p.actions.reload()),
+        );
+    },
+  });
+  return rows;
+}
+function globalOptions(root: HTMLElement, p: ZotWrite) {
+  for (const row of globalDefinitions(p)) {
+    const setting = new Setting(root).setName(row.name);
+    if (row.desc) setting.setDesc(row.desc);
+    row.render(setting);
+  }
 }
 export class Preferences extends Modal {
   file?: TFile;
@@ -337,7 +367,8 @@ export class Preferences extends Modal {
       return;
     }
     root.createEl("h3", { text: file.basename });
-    const meta = this.app.metadataCache.getFileCache(file)?.frontmatter || {};
+    const meta: Record<string, unknown> =
+      this.app.metadataCache.getFileCache(file)?.frontmatter || {};
     const choices = p.styles.choices();
     for (const [key, title, base] of [
       ["csl", t("style"), p.settings.csl],
@@ -348,7 +379,8 @@ export class Preferences extends Modal {
         ? choices.get(base || baseStyle) || base
         : base || t("defaultChoice");
       const field = new Setting(root).setName(title);
-      if (meta[key] !== undefined && typeof meta[key] !== "string") {
+      const current = meta[key];
+      if (current !== undefined && typeof current !== "string") {
         field.setDesc(t("complex"));
         continue;
       }
@@ -357,22 +389,19 @@ export class Preferences extends Modal {
         if (style) {
           for (const [val, label] of choices) d.addOption(val, label);
         }
-        fileOption(
-          p,
-          d,
-          style ? "csl" : "docx",
-          meta[key] || "",
-          async (val) => {
-            if (style && val) await p.styles.load(val);
-            const note = p.note();
-            if (note?.file === file) await note.save();
-            await this.app.fileManager.processFrontMatter(file, (fm) => {
+        fileOption(p, d, style ? "csl" : "docx", current || "", async (val) => {
+          if (style && val) await p.styles.load(val);
+          const note = p.note();
+          if (note?.file === file) await note.save();
+          await this.app.fileManager.processFrontMatter(
+            file,
+            (fm: Record<string, unknown>) => {
               if (val) fm[key] = val;
               else delete fm[key];
-            });
-            p.update();
-          },
-        );
+            },
+          );
+          p.update();
+        });
       });
     }
     root.createEl("p", {

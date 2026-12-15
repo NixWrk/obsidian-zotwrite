@@ -1,7 +1,7 @@
 import { asset } from "./assets";
 import { t } from "./i18n";
 import { TFile, normalizePath, type App } from "obsidian";
-import { promises as fs } from "node:fs";
+import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { profiles } from "./catalog";
 
@@ -26,12 +26,12 @@ export class Styles {
     }
     for (const p of roots) {
       const folder = join(p.dir, "styles");
-      for (const name of await fs.readdir(folder).catch(() => [])) {
+      for (const name of await readdir(folder).catch(() => [])) {
         if (!name.match(/^[a-z0-9][a-z0-9._-]*\.csl$/i)) continue;
         const key = "zotero:" + name.slice(0, -4),
           path = join(folder, name);
         if (next.has(key)) continue;
-        const xml = await fs.readFile(path, "utf8").catch(() => "");
+        const xml = await readFile(path, "utf8").catch(() => "");
         if (!/<citation\b/i.test(xml)) continue;
         next.set(key, { name: styleName(xml) || name, path });
       }
@@ -55,7 +55,7 @@ export class Styles {
   async read(key: string) {
     if (key === baseStyle) return asset("default.csl").toString("utf8");
     const installed = this.local.get(key);
-    if (installed) return fs.readFile(installed.path, "utf8");
+    if (installed) return readFile(installed.path, "utf8");
     const f = this.app.vault.getAbstractFileByPath(normalizePath(key));
     if (f instanceof TFile && f.extension === "csl")
       return this.app.vault.read(f);

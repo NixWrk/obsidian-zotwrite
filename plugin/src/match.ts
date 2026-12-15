@@ -141,7 +141,9 @@ export function printed(p: Page, pages: string, all: Page[]) {
     if (candidates.length === 1 && n >= first && n <= last) return String(n);
   }
 }
-export function pageText(items: any[]) {
+export function pageText(
+  items: import("pdfjs-dist/types/src/display/api").TextContent["items"],
+) {
   let text = "",
     display = "";
   const lines: { text: string; start: number; stop: number }[] = [];
@@ -149,7 +151,7 @@ export function pageText(items: any[]) {
     line = "";
   const map: number[] = [];
   for (const item of items) {
-    if (typeof item.str !== "string") continue;
+    if (!("str" in item)) continue;
     for (const ch of item.str) {
       const normal = fold(ch);
       for (let j = 0; j < normal.length; j++) map.push(display.length);

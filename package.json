@@ -1,36 +1,46 @@
 {
   "name": "obsidian-zotwrite",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "private": true,
   "license": "AGPL-3.0-or-later",
   "scripts": {
     "build": "node plugin/build.cjs",
     "build:pandoc": "node plugin/build.cjs --pandoc",
     "test": "npm run build && cd plugin && node --test test/*.test.cjs",
-    "check": "tsc -p plugin/src/vendor/tsconfig.json && tsc -p plugin/tsconfig.json --noEmit"
+    "check": "tsc -p plugin/src/vendor/tsconfig.json && tsc -p plugin/tsconfig.json --noEmit",
+    "lint": "eslint plugin/src/*.ts plugin/src/join.js --max-warnings 0"
   },
   "dependencies": {
     "@bjorn3/browser_wasi_shim": "0.4.2",
     "citeproc": "2.4.63",
-    "fflate": "0.8.2",
+    "fflate": "0.8.4",
     "ini": "5.0.0",
-    "katex": "0.16.25",
+    "katex": "0.19.1",
     "markdown-it": "15.0.3",
     "mathml2omml": "0.5.0",
     "pandoc-wasm": "1.1.0",
+    "parse5": "7.3.0",
     "pdfjs-dist": "4.10.38",
     "sql.js": "1.13.0"
   },
   "devDependencies": {
-    "@codemirror/state": "6.5.2",
-    "@codemirror/view": "6.38.1",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.43.13",
     "@types/ini": "4.1.1",
     "@types/node": "22.15.30",
     "@types/sql.js": "1.4.9",
     "esbuild": "0.25.12",
+    "eslint": "10.17.0",
+    "eslint-plugin-obsidianmd": "0.6.0",
     "jsdom": "26.1.0",
-    "obsidian": "1.8.7",
+    "obsidian": "1.16.0",
     "prettier": "3.6.2",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.76.0"
+  },
+  "overrides": {
+    "eslint-plugin-n": {
+      "minimatch": "11.0.13"
+    }
   }
 }

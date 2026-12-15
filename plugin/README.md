@@ -2,7 +2,7 @@
 
 **English** · [Русский](README.ru.md) · [Download ZotWrite](https://github.com/NixWrk/obsidian-zotwrite/releases/latest)
 
-Read PDFs and HTML articles next to your notes, quote a passage with its source and export the draft to Word. Version 0.6.0 targets Windows with Obsidian Desktop 1.15.1 or later and a local Zotero library. The standalone plugin includes SQLite and an offline DOCX exporter. No Python, system Pandoc or additional Obsidian plugins are required.
+Read PDFs and HTML articles next to your notes, quote a passage with its source and export the draft to Word. Version 0.6.1 targets Windows with Obsidian Desktop 1.15.1 or later and a local Zotero library. The standalone plugin includes SQLite and an offline DOCX exporter. No Python, system Pandoc or additional Obsidian plugins are required.
 
 ## Installation and updates
 
@@ -22,7 +22,7 @@ Read PDFs and HTML articles next to your notes, quote a passage with its source 
 
 3. Open Obsidian and enable **ZotWrite** under **Settings → Community plugins**. The status bar shows the library and item counts when indexing finishes. To open Zotero when you start the plugin, enable **Open Zotero at startup**. The system’s Zotero URI handler may bring the active window to the front. This option is off by default.
 
-For a manual update, replace the three files with Obsidian closed. Keep `data.json` for settings and citation key history. Older standalone builds may have extra files. Version 0.6.0 reads its own bundled resources. The repository’s `Start.cmd` is only for the [legacy ZotLit prototype](../PROTOTYPE.ru.md).
+For a manual update, replace the three files with Obsidian closed. Keep `data.json` for settings and citation key history. Older standalone builds may have extra files. Version 0.6.1 reads its own bundled resources. The repository’s `Start.cmd` is only for the [legacy ZotLit prototype](../PROTOTYPE.ru.md).
 
 ## Upgrading from Zotero Science
 
@@ -36,7 +36,7 @@ The plugin reads the Obsidian language when it loads. Russian locales use Russia
 
 ## Write and cite
 
-- Open a Markdown note and click **Find article** or press **Ctrl+Shift+J**. Search by author, title or DOI, or choose **Collections** to browse the library tree. **Entire collection** selects the parent. **Include subcollections** controls whether the results include its children. The arrows move through 40 items at a time.
+- Open a Markdown note and click **Find article**. To assign a shortcut, open **Settings → Hotkeys** and search for **ZotWrite**. Search by author, title or DOI, or choose **Collections** to browse the library tree. **Entire collection** selects the parent. **Include subcollections** controls whether the results include its children. The arrows move through 40 items at a time.
 - Click **PDF**, **HTML RU** or **HTML EN** to open an attachment on the right. **Enter** opens the default attachment. Use **Insert citation** or **Shift+Enter** to cite a work without quoting. Typing `@` followed by two characters also starts a search.
 - Select a passage and click **Insert quote** or drag the handle into your note. The plugin inserts the quotation, a Pandoc key such as `[@smith2025, p. 102]` and a link to the passage. When available, formulas retain their TeX source. Copy and paste also work in the same window.
 - In Live Preview or Reading view, click a formatted citation or bibliography entry to reopen its PDF or HTML. Grouped citations let you pick a source. If no local file is available, the item card can open its DOI. Editing the citation reveals its Markdown.

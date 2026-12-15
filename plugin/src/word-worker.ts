@@ -1,6 +1,6 @@
 import { setLanguage } from "./i18n";
 import { convert } from "./convert";
-self.onmessage = async (e) => {
+self.onmessage = async (e: MessageEvent<Parameters<typeof convert>[0]>) => {
   try {
     setLanguage(e.data.language);
     const result = await convert(e.data);

@@ -47,6 +47,8 @@ jobs:
         if: env.RELEASE_EXISTS != 'yes'
       - run: npm run check
         if: env.RELEASE_EXISTS != 'yes'
+      - run: npm run lint
+        if: env.RELEASE_EXISTS != 'yes'
       - run: npm test
         if: env.RELEASE_EXISTS != 'yes'
       - name: Attest the three Obsidian release files

@@ -1,10 +1,19 @@
 import { zoteroPrefs } from "./zotero-prefs";
 import { t } from "./i18n";
 import { createPandocInstance } from "../../node_modules/pandoc-wasm/src/core.js";
-export async function convert(data: any) {
+import type { wordInput } from "./word";
+type Request = ReturnType<typeof wordInput> & {
+  wasm: Uint8Array;
+  template: Uint8Array<ArrayBuffer>;
+  style: string;
+  lua: string;
+  images: Record<string, Blob>;
+  language: string;
+};
+export async function convert(data: Request) {
   const { wasm, template, style, text, refs, live, lua } = data;
   const engine = await createPandocInstance(wasm);
-  const options: any = {
+  const options = {
     from: "markdown",
     to: "docx",
     standalone: true,
@@ -17,7 +26,10 @@ export async function convert(data: any) {
     },
     filters: live ? [{ type: "lua", path: "live.lua" }] : ["citeproc"],
   };
-  const files: any = { "template.docx": new Blob([template]), ...data.images };
+  const files: Record<string, Blob | string> = {
+    "template.docx": new Blob([template]),
+    ...data.images,
+  };
   if (live) {
     Object.assign(options.metadata, zoteroPrefs(style));
     files["live.lua"] = lua;
@@ -25,8 +37,10 @@ export async function convert(data: any) {
   } else {
     files["refs.json"] = JSON.stringify(refs);
     files["style.csl"] = style;
-    options.metadata.bibliography = "refs.json";
-    options.metadata.csl = "style.csl";
+    Object.assign(options.metadata, {
+      bibliography: "refs.json",
+      csl: "style.csl",
+    });
   }
   const result = await engine.convert(options, text, files);
   const out = result.files["result.docx"];

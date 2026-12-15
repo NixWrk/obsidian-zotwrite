@@ -122,11 +122,16 @@ test("reconstruct equations only where both text boundaries match", () => {
   const html =
     "<p>" + left + '<span data-z2m-tex="\\(x^2\\)"></span>' + right + "</p>";
   assert.equal(
-    api.restoreMath(left + "x2" + right, html, (s) => s),
+    api.restoreMath(left + "x2" + right, html, (s) => s, window.document),
     left + "$x^2$" + right,
   );
   assert.equal(
-    api.restoreMath(left + "x2" + right, html + html, (s) => s),
+    api.restoreMath(
+      left + "x2" + right,
+      html + html,
+      (s) => s,
+      window.document,
+    ),
     undefined,
   );
 });

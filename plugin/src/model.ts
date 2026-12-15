@@ -5,6 +5,19 @@ export type Attachment = {
   kind: "html" | "pdf";
   lang: string;
 };
+type Creator = { literal?: string; given?: string; family?: string };
+export type CslRecord = {
+  [field: string]: unknown;
+  title?: string;
+  DOI?: string;
+  id?: string;
+  page?: string;
+  issued?: { "date-parts": number[][] };
+  author?: Creator[];
+  editor?: Creator[];
+  translator?: Creator[];
+  "container-author"?: Creator[];
+};
 export type Item = {
   key: string;
   library: string;
@@ -14,7 +27,7 @@ export type Item = {
   raw: string;
   aliases: string[];
   identity: string;
-  csl: Record<string, any>;
+  csl: CslRecord;
   uri: string;
   id: number;
   search: string;
@@ -68,7 +81,8 @@ export type Hit = {
 export const clean = (s: string) =>
   s
     .normalize("NFC")
-    .replace(/[\u0000\u00ad]/g, "")
+    .replaceAll("\u0000", "")
+    .replaceAll("\u00ad", "")
     .replace(/\s+/gu, " ")
     .trim();
 export const fold = (s: string) =>
@@ -83,7 +97,7 @@ export function link(vault: string, item: string, m: Mark) {
   const data = new URLSearchParams({ vault, item });
   for (const [k, v] of Object.entries(m))
     if (v !== undefined) data.set(k, String(v));
-  return "obsidian://zotwrite-fragment?" + data;
+  return "obsidian://zotwrite-fragment?" + data.toString();
 }
 export function esc(s: string) {
   return s.replace(/[\\\x60*_[\]<>@~$|]/g, "\\$&");
@@ -106,7 +120,7 @@ export function mdQuote(body: string) {
     body
       .trim()
       // Live Preview can display literal quote markers inside multiline math.
-      .replace(/\$\$\n([^$]+?)\n\$\$/g, (raw, eq) =>
+      .replace(/\$\$\n([^$]+?)\n\$\$/g, (raw, eq: string) =>
         eq.includes("%") ? raw : "$$" + eq.replace(/\s*\n\s*/g, " ") + "$$",
       )
       .split("\n")

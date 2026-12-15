@@ -23,7 +23,7 @@ type Input = ReturnType<typeof wordInput> & {
 };
 const esc = (text: string) =>
   text
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "")
+    .replace(/[^\t\n\r\u0020-\uffff]/g, "")
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
@@ -471,7 +471,7 @@ export async function compactDocx(input: Input) {
   put("[Content_Types].xml", serializeXml(types));
   const bytes = await writeZip([...files]);
   return {
-    bytes: bytes.slice().buffer as ArrayBuffer,
+    bytes: bytes.slice().buffer,
     warnings: [...warnings],
   };
 }
