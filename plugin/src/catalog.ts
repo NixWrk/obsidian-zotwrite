@@ -245,7 +245,19 @@ export async function scan(
           ? ""
           : "g" +
             (1000000000 + parseInt(hash(p.dir + "|" + id).slice(0, 7), 16));
-        const label = name ? p.name + " / " + name : p.name;
+        const personal = /^(?:default(?:-release)?|default profile)$/i.test(
+          p.name,
+        )
+          ? t("myLibrary")
+          : p.name;
+        const base = name
+          ? ps.length > 1
+            ? personal + " · " + name
+            : name
+          : personal;
+        let label = base;
+        for (let i = 2; Object.hasOwn(result.folders, label); i++)
+          label = base + " (" + i + ")";
         prefix.set(id, suffix);
         labels.set(id, label);
         result.folders[label] = [];
@@ -256,20 +268,28 @@ export async function scan(
       }
       const folders = new Map(rows[3].map(([id, ...v]) => [id, v]));
       const paths = new Map<number, string>();
+      const folderNames = new Map<string, string>();
       for (const [id, [, , lid]] of folders) {
         const parts: string[] = [],
+          names: string[] = [],
           seen = new Set();
         let cur: number | null = id;
         while (cur && folders.has(cur) && !seen.has(cur)) {
           seen.add(cur);
-          const [name, parent]: [string, number | null, number] =
+          const [name, parent, library]: [string, number | null, number] =
             folders.get(cur)!;
-          parts.unshift(name);
+          if (library !== lid) break;
+          parts.unshift(String(cur));
+          names.unshift(name);
           cur = parent;
         }
         const label = parts.join(" / ");
         paths.set(id, label);
-        result.folders[labels.get(lid)!]?.push(label);
+        folderNames.set(label, names.join(" / "));
+        result.folders[labels.get(lid)!]?.push({
+          path: label,
+          name: names.at(-1)!,
+        });
       }
       const items = new Map<number, Item>();
       for (const [id, k, lid, type] of rows[4]) {
@@ -373,11 +393,16 @@ export async function scan(
         a.csl.id = a.cite = key;
         a.search = [
           a.library,
-          ...a.folders,
+          ...a.folders.map((f) => folderNames.get(f)),
+          a.csl["container-title"],
           key,
           a.csl.title,
           a.csl.DOI,
-          JSON.stringify(a.csl.author),
+          ...(a.csl.author ?? a.csl.editor ?? []).flatMap((c) => [
+            c.literal,
+            c.given,
+            c.family,
+          ]),
           a.csl.issued?.["date-parts"][0][0],
         ]
           .join(" ")

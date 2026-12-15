@@ -4,7 +4,13 @@ const api = require("../dist/api.cjs");
 const { JSDOM } = require("jsdom");
 test("collection browsing includes nested items once and reaches records after 80", () => {
   const catalog = {
-    folders: { A: ["Root", "Root / Leaf", "Root2"], B: ["Root"] },
+    folders: {
+      A: ["Root", "Root / Leaf", "Root2"].map((path) => ({
+        path,
+        name: path.split(" / ").at(-1),
+      })),
+      B: [{ path: "Root", name: "Root" }],
+    },
     items: Array.from({ length: 104 }, (_, i) => ({
       library: i === 103 ? "B" : "A",
       folders:

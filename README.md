@@ -12,7 +12,7 @@ Browse Zotero collections, read a PDF or HTML article beside your note, and drag
 
 1. Use **Windows**, **Obsidian Desktop 1.15.1+** and a local **Zotero** library.
 2. From the latest release, save **main.js**, **manifest.json** and **styles.css** together in `.obsidian/plugins/zotwrite/` in your vault. Enable **ZotWrite** in **Settings → Community plugins**.
-3. Open a note and choose **Find article → Collections**. Select text and click **Insert quote**. Open **Word** to export.
+3. Open a note and click **Find article**. In the **Zotero** tab on the right, expand a library and select a collection. Click a title, **PDF** or **HTML**. Select text and click **Insert quote**. Open **Word** to export.
 
 The interface follows Obsidian’s language. Russian and English are available, with English as the fallback. The citation style is independent. The compact build creates DOCX offline and includes SQLite, a numeric GOST style and a Word template. A [separate local build](plugin/README.md#development) supports Pandoc WASM.
 
@@ -28,7 +28,7 @@ The interface follows Obsidian’s language. Russian and English are available, 
 
 1. Понадобятся **Windows**, **Obsidian Desktop 1.15.1+** и локальная библиотека **Zotero**.
 2. Скачайте из последнего релиза **main.js**, **manifest.json** и **styles.css** в папку `.obsidian/plugins/zotwrite/` хранилища. Включите **ZotWrite** в разделе **Настройки → Сторонние плагины**.
-3. В заметке нажмите **Найти статью → Коллекции**. Выделите текст и нажмите **Вставить цитату**. Для экспорта откройте меню **Word**.
+3. В заметке нажмите **Найти статью**. На вкладке **Zotero** справа раскройте библиотеку и выберите коллекцию. Нажмите на название, **PDF** или **HTML**. Выделите текст и нажмите **Вставить цитату**. Для экспорта откройте меню **Word**.
 
 При русском интерфейсе Obsidian плагин работает на русском, при остальных языках — на английском. Стиль цитирования выбирается отдельно. Компактная сборка создаёт DOCX локально и включает SQLite, числовой стиль ГОСТ и шаблон Word. Для Pandoc WASM доступна [отдельная локальная сборка](plugin/README.ru.md#сборка).
 

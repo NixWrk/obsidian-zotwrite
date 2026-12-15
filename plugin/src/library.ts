@@ -27,14 +27,12 @@ export function queryLibrary(catalog: Catalog, scope: Scope, q: string) {
     if (files.length || !kinds.length)
       out.push({ item, file: files[0], files });
   }
-  if (scope.library)
+  if (scope.library) {
+    const collator = new Intl.Collator(language, { numeric: true });
     out.sort((a, b) =>
-      String(a.item.csl.title || a.item.cite).localeCompare(
-        String(b.item.csl.title || b.item.cite),
-        language,
-        { numeric: true },
-      ),
+      collator.compare(a.item.csl.title || "", b.item.csl.title || ""),
     );
+  }
   return out;
 }
 export function collectionTree(catalog: Catalog) {
@@ -42,18 +40,16 @@ export function collectionTree(catalog: Catalog) {
   for (const [lib, folders] of Object.entries(catalog.folders)) {
     const root = branch(lib, "");
     libraries.set(lib, root);
-    for (const path of [...folders].sort((a, b) =>
-      a.localeCompare(b, language, { numeric: true }),
+    const nodes = new Map<string, Branch>([["", root]]);
+    const order = new Intl.Collator(language, { numeric: true });
+    for (const { path, name } of folders) nodes.set(path, branch(name, path));
+    for (const { path } of [...folders].sort((a, b) =>
+      order.compare(a.name, b.name),
     )) {
-      let node = root;
-      for (const name of path.split(" / ")) {
-        if (!node.children.has(name))
-          node.children.set(
-            name,
-            branch(name, node.path ? node.path + " / " + name : name),
-          );
-        node = node.children.get(name)!;
-      }
+      const parts = path.split(" / ");
+      const id = parts.pop()!;
+      const parent = nodes.get(parts.join(" / "));
+      parent?.children.set(id, nodes.get(path)!);
     }
   }
   for (const item of catalog.items) {
@@ -62,8 +58,8 @@ export function collectionTree(catalog: Catalog) {
     const visited = new Set([root]);
     for (const f of item.folders) {
       let node = root;
-      for (const name of f.split(" / ")) {
-        const child = node.children.get(name);
+      for (const id of f.split(" / ")) {
+        const child = node.children.get(id);
         if (!child) break;
         node = child;
         visited.add(node);

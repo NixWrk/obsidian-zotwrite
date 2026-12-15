@@ -1,3 +1,4 @@
+import { workInfo } from "./work";
 import { t } from "./i18n";
 import { globalDefinitions } from "./actions";
 import { StateField, type EditorState } from "@codemirror/state";
@@ -21,7 +22,7 @@ import {
   ViewPlugin,
   WidgetType,
 } from "@codemirror/view";
-import { type Item, cslTitle, versionLabels, hasFragment } from "./model";
+import { type Item, versionLabels, hasFragment } from "./model";
 import type ZotWrite from "./main";
 import { parse } from "./citations";
 import {
@@ -106,6 +107,7 @@ export class Picker extends SuggestModal<Choice> {
       path: string,
       label: string,
       count: number,
+      trail = label,
     ) => {
       const b = root.createEl("button", {
         cls: "zs-branch",
@@ -123,17 +125,21 @@ export class Picker extends SuggestModal<Choice> {
         e.preventDefault();
         e.stopPropagation();
         this.filterScope = { library, path, direct: !this.direct.checked };
-        this.trail.textContent =
-          [library, path].filter(Boolean).join(" / ") || t("collections");
+        this.trail.textContent = library ? trail : t("collections");
         this.trail.title = this.trail.textContent;
         this.toggleTree();
         this.redraw(0);
       };
     };
     row(this.tree, "", "", t("all"), this.plugin.catalog!.items.length);
-    const add = (parent: HTMLElement, lib: string, node: Branch) => {
+    const add = (
+      parent: HTMLElement,
+      lib: string,
+      node: Branch,
+      trail = node.name,
+    ) => {
       if (!node.children.size) {
-        row(parent, lib, node.path, node.name, node.count);
+        row(parent, lib, node.path, node.name, node.count, trail);
         return;
       }
       const details = parent.createEl("details");
@@ -152,8 +158,10 @@ export class Picker extends SuggestModal<Choice> {
         node.path,
         node.path ? t("collection") : t("library"),
         node.count,
+        trail,
       );
-      for (const child of node.children.values()) add(group, lib, child);
+      for (const child of node.children.values())
+        add(group, lib, child, trail + " / " + child.name);
     };
     for (const [lib, node] of dict) add(this.tree, lib, node);
     this.tree
@@ -198,17 +206,7 @@ export class Picker extends SuggestModal<Choice> {
       this.close();
       this.onChooseSuggestion({ item }, e);
     };
-    el.createDiv({ text: cslTitle(item) });
-    el.createDiv({
-      cls: "suggestion-note",
-      text: [
-        item.library,
-        item.csl.author?.[0]?.family,
-        item.csl.issued?.["date-parts"][0][0],
-      ]
-        .filter(Boolean)
-        .join(" · "),
-    });
+    workInfo(el, item);
     if (files?.length) {
       const versions = versionLabels(item);
       const row = el.createDiv("zs-formats");
@@ -263,8 +261,7 @@ export class Suggest extends EditorSuggest<Item> {
       .slice(0, 12);
   }
   renderSuggestion(a: Item, el: HTMLElement) {
-    el.createDiv({ text: cslTitle(a) });
-    el.createDiv({ cls: "suggestion-note", text: a.cite });
+    workInfo(el, a);
   }
   selectSuggestion(a: Item) {
     const v = this.plugin.note();
@@ -331,14 +328,8 @@ export class Sources extends ItemView {
     for (const key of keys) {
       const item = this.plugin.items.get(key),
         row = el.createDiv("zs-entry");
-      row.createDiv({
-        text: item
-          ? bibliography.get(item.cite) || cslTitle(item)
-          : t("missing") + key,
-        cls: item ? "" : "zs-missing",
-      });
-      if (item && item.cite !== key)
-        row.createEl("small", { text: key + " → " + item.cite });
+      if (item) workInfo(row, item, () => this.plugin.openSource(item));
+      else row.createDiv({ cls: "zs-missing", text: t("missing") + key });
       const cites = list.filter((c) => c.keys.includes(key));
       if (
         cites.some(

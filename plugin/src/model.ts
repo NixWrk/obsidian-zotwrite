@@ -10,6 +10,7 @@ export type CslRecord = {
   [field: string]: unknown;
   title?: string;
   DOI?: string;
+  "container-title"?: string;
   id?: string;
   page?: string;
   issued?: { "date-parts": number[][] };
@@ -35,7 +36,7 @@ export type Item = {
 export type Catalog = {
   primary?: string;
   items: Item[];
-  folders: Record<string, string[]>;
+  folders: Record<string, { path: string; name: string }[]>;
   errors: string[];
   stamp: string;
   profile: string;
@@ -102,7 +103,7 @@ export function link(vault: string, item: string, m: Mark) {
 export function esc(s: string) {
   return s.replace(/[\\\x60*_[\]<>@~$|]/g, "\\$&");
 }
-export const cslTitle = (item: Item) => item.csl.title || item.cite;
+
 export function versionLabels(item: Item) {
   const raw = item.files.map((f) =>
     [f.kind.toUpperCase(), f.lang].filter(Boolean).join(" "),

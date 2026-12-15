@@ -1,3 +1,4 @@
+import { cslTitle, workInfo } from "./work";
 import { t } from "./i18n";
 import {
   type ViewStateResult,
@@ -8,14 +9,7 @@ import {
 } from "obsidian";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
-import {
-  type Item,
-  type Clip,
-  type Mark,
-  cslTitle,
-  versionLabels,
-  clean,
-} from "./model";
+import { type Item, type Clip, type Mark, versionLabels, clean } from "./model";
 import { renderHtml, serialize, offsets, highlight, linkNumbers } from "./html";
 import {
   readMap,
@@ -82,10 +76,7 @@ export class Reader extends ItemView {
     }
     this.item = item;
     const heading = root.createDiv("zs-heading");
-    heading.createSpan({
-      text: cslTitle(item),
-      attr: { title: cslTitle(item) },
-    });
+    workInfo(heading, item);
     const cite = heading.createEl("button", { text: t("insert") });
     cite.onclick = () => {
       const note = this.plugin.note();

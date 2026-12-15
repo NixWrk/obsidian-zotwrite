@@ -1,3 +1,5 @@
+import { cslTitle, workInfo } from "./work";
+import { LibraryView, LIBRARY } from "./sidebar";
 import { asset } from "./assets";
 import { t, setLanguage, language } from "./i18n";
 import {
@@ -28,7 +30,6 @@ import {
   hasFragment,
   mdQuote,
   cite,
-  cslTitle,
   type Catalog,
   type Clip,
   type Item,
@@ -178,7 +179,16 @@ export default class ZotWrite extends Plugin {
     this.statusEl = this.addStatusBarItem();
     this.statusEl.setText(t("reading"));
     this.statusEl.addClass("mod-clickable");
+    this.registerView(LIBRARY, (leaf) => new LibraryView(leaf, this));
     const search = () => {
+      void w
+        .ensureSideLeaf(LIBRARY, "right", { active: true, reveal: true })
+        .then((leaf) => {
+          if (leaf.view instanceof LibraryView) leaf.view.focusSearch();
+        })
+        .catch((e) => this.warn(e));
+    };
+    const quickFind = () => {
       if (this.catalog) new Picker(this).open();
       else {
         new Notice(t("reloading"));
@@ -196,6 +206,11 @@ export default class ZotWrite extends Plugin {
       id: "search",
       name: t("find"),
       callback: search,
+    });
+    this.addCommand({
+      id: "quick-find",
+      name: t("quickFind"),
+      callback: quickFind,
     });
     this.actions.sources = async () => {
       const pane = w.getLeavesOfType(PANEL)[0] || w.getRightLeaf(false);
@@ -409,6 +424,10 @@ export default class ZotWrite extends Plugin {
     });
     this.registerInterval(window.setInterval(() => void this.refresh(), 60000));
   }
+  refreshLibrary() {
+    for (const leaf of this.app.workspace.getLeavesOfType(LIBRARY))
+      if (leaf.view instanceof LibraryView) leaf.view.refresh();
+  }
   schedule() {
     window.clearTimeout(this.timer);
     this.timer = window.setTimeout(() => {
@@ -466,6 +485,7 @@ export default class ZotWrite extends Plugin {
       this.settings.history = preserveKeys(data.items, this.settings.history);
       this.items = bind(data.items);
       this.catalog = data;
+      this.refreshLibrary();
       if (data.primary) this.settings.primary = data.primary;
       this.statusEl.setText(
         "Zotero · " +
@@ -486,6 +506,7 @@ export default class ZotWrite extends Plugin {
     } catch (e) {
       if (!this.closed) {
         this.statusEl.setText(t("retry"));
+        if (!this.catalog) this.refreshLibrary();
         if (force) this.warn(e);
       }
     } finally {
@@ -499,10 +520,9 @@ export default class ZotWrite extends Plugin {
     el.addClass("zs-source-link");
     el.tabIndex = 0;
     el.setAttribute("role", "link");
+    const first = this.items.get(keys[0]);
     el.title =
-      keys.length > 1
-        ? t("choose")
-        : this.items.get(keys[0])?.csl.title || t("openSource");
+      keys.length > 1 ? t("choose") : first ? cslTitle(first) : t("openSource");
     const activate = () => {
       const items = keys
         .map((k) => this.items.get(k))
@@ -546,8 +566,8 @@ export default class ZotWrite extends Plugin {
       return;
     }
     const modal = new Modal(this.app);
-    modal.setTitle(cslTitle(item));
-    modal.contentEl.createEl("p", { text: item.library + " · " + item.cite });
+    modal.setTitle(t("article"));
+    workInfo(modal.contentEl, item);
     modal.contentEl.createEl("p", {
       text: t("missingAttachment"),
     });
@@ -562,7 +582,12 @@ export default class ZotWrite extends Plugin {
   }
   async open(item: Item, mark: Mark) {
     const w = this.app.workspace;
-    const leaf = w.getLeavesOfType(READER)[0] || w.getLeaf("split", "vertical");
+    const note = this.note();
+    const leaf =
+      w.getLeavesOfType(READER)[0] ||
+      (note
+        ? w.createLeafBySplit(note.leaf, "vertical", false)
+        : w.getLeaf("tab"));
     await leaf.setViewState({
       type: READER,
       active: true,
@@ -948,7 +973,7 @@ export default class ZotWrite extends Plugin {
     this.exporting?.terminate();
     void this.worker?.terminate();
     window.clearTimeout(this.timer);
-    for (const type of [PANEL, READER])
+    for (const type of [PANEL, READER, LIBRARY])
       this.app.workspace.detachLeavesOfType(type);
   }
 }

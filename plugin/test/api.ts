@@ -3,6 +3,7 @@ export * from "../src/html";
 export * from "../src/source-map";
 export * from "../src/alignment";
 export * from "../src/library";
+export * from "../src/work";
 export * from "../src/match";
 export * from "../src/model";
 export * from "../src/i18n";
