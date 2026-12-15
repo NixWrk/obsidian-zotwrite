@@ -1,10 +1,9 @@
 import { asset } from "./assets";
 import { t } from "./i18n";
 import { TFile, normalizePath, type App } from "obsidian";
-import { readFile, readdir } from "node:fs/promises";
-import { join } from "node:path";
-import { profiles } from "./catalog";
+import { installedStyles } from "./catalog";
 
+type LocalStyle = { name: string; read: () => Promise<string> };
 export const baseStyle = "builtin:gost";
 export const baseLabel = () => t("gost");
 export function styleName(xml: string) {
@@ -12,29 +11,19 @@ export function styleName(xml: string) {
   return title?.trim().replace(/&amp;/g, "&");
 }
 export class Styles {
-  local = new Map<string, { name: string; path: string }>();
+  local = new Map<string, LocalStyle>();
   cache = new Map<string, Promise<string>>();
   constructor(private app: App) {}
   async discover() {
-    // Only enumerate CSL documents inside registered Zotero style directories.
-    const next = new Map<string, { name: string; path: string }>();
-    let roots: ReturnType<typeof profiles> = [];
-    try {
-      roots = profiles();
-    } catch {
-      /* A vault can also supply standalone CSL. */
-    }
-    for (const p of roots) {
-      const folder = join(p.dir, "styles");
-      for (const name of await readdir(folder).catch(() => [])) {
-        if (!name.match(/^[a-z0-9][a-z0-9._-]*\.csl$/i)) continue;
-        const key = "zotero:" + name.slice(0, -4),
-          path = join(folder, name);
-        if (next.has(key)) continue;
-        const xml = await readFile(path, "utf8").catch(() => "");
-        if (!/<citation\b/i.test(xml)) continue;
-        next.set(key, { name: styleName(xml) || name, path });
-      }
+    const next = new Map<string, LocalStyle>();
+    for await (const { key, read } of installedStyles()) {
+      if (next.has(key)) continue;
+      const xml = await read().catch(() => "");
+      if (!/<citation\b/i.test(xml)) continue;
+      next.set(key, {
+        name: styleName(xml) || key.slice("zotero:".length),
+        read,
+      });
     }
     this.local = next;
   }
@@ -55,7 +44,7 @@ export class Styles {
   async read(key: string) {
     if (key === baseStyle) return asset("default.csl").toString("utf8");
     const installed = this.local.get(key);
-    if (installed) return readFile(installed.path, "utf8");
+    if (installed) return installed.read();
     const f = this.app.vault.getAbstractFileByPath(normalizePath(key));
     if (f instanceof TFile && f.extension === "csl")
       return this.app.vault.read(f);

@@ -1,11 +1,12 @@
 import { t } from "./i18n";
 import { existsSync, readFileSync, statSync } from "node:fs";
+import { readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { homedir } from "node:os";
 import { createHash } from "node:crypto";
 import { parse } from "ini";
 
-import type { Item, Catalog } from "./model";
+import type { Attachment, Item, Catalog } from "./model";
 export const hash = (s: string | Buffer) =>
   createHash("sha256").update(s).digest("hex");
 type Profile = {
@@ -68,6 +69,52 @@ export function profiles(
       });
   }
   return result.sort((a, b) => Number(b.primary) - Number(a.primary));
+}
+// External paths come from the local Zotero profile and catalog. Views and
+// protocol handlers select attachments by key, never by a supplied file path.
+function attachmentKind(file: string) {
+  if (!path.isAbsolute(file) || /^[/\\]{2}/.test(file) || file.includes("\0"))
+    return;
+  if (
+    process.platform === "win32" &&
+    (!/^[a-z]:[/\\]/i.test(file) || file.slice(2).includes(":"))
+  )
+    return;
+  if (/\.pdf$/i.test(file)) return "pdf";
+  if (/\.x?html?$/i.test(file)) return "html";
+}
+function attachmentPath(file: Attachment, kind: Attachment["kind"]) {
+  if (file.kind !== kind || attachmentKind(file.path) !== kind)
+    throw Error(t("unavailableAttachment"));
+  return file.path;
+}
+export async function readHtml(file: Attachment) {
+  return readFile(attachmentPath(file, "html"), "utf8");
+}
+export async function readPdf(file: Attachment) {
+  return readFile(attachmentPath(file, "pdf"));
+}
+export async function pdfStat(file: Attachment) {
+  return stat(attachmentPath(file, "pdf"));
+}
+export async function* installedStyles() {
+  let roots: Profile[];
+  try {
+    roots = profiles();
+  } catch {
+    return;
+  }
+  for (const p of roots) {
+    const folder = path.join(p.dir, "styles");
+    for (const name of await readdir(folder).catch(() => [])) {
+      if (!/^[a-z0-9][a-z0-9._-]*\.csl$/i.test(name)) continue;
+      const file = path.join(folder, name);
+      yield {
+        key: "zotero:" + name.slice(0, -4),
+        read: () => readFile(file, "utf8"),
+      };
+    }
+  }
 }
 function fingerprint(db: string) {
   return ["", "-wal", "-journal"]
@@ -370,16 +417,12 @@ export async function scan(
               dest = resolved;
           }
         }
-        if (
-          !path.isAbsolute(dest) ||
-          /^[/\\]{2}/.test(dest) ||
-          !existsSync(dest)
-        )
-          continue;
+        const kind = attachmentKind(dest);
+        if (!kind || !existsSync(dest)) continue;
         a.files.push({
           key: k + prefix.get(lid),
           path: dest,
-          kind: /\.pdf$/i.test(dest) ? "pdf" : "html",
+          kind,
           lang: dest.match(/\[(RU|EN) HTML\]/i)?.[1]?.toUpperCase() || "",
         });
       }

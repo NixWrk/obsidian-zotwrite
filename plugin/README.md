@@ -2,7 +2,7 @@
 
 **English** · [Русский](README.ru.md) · [Download ZotWrite](https://github.com/NixWrk/obsidian-zotwrite/releases/latest)
 
-Read PDFs and HTML articles next to your notes, quote a passage with its source and export the draft to Word. Version 0.7.0 targets Windows with Obsidian Desktop 1.15.1 or later and a local Zotero library. The standalone plugin includes SQLite and an offline DOCX exporter. No Python, system Pandoc or additional Obsidian plugins are required.
+Read PDFs and HTML articles next to your notes, quote a passage with its source and export the draft to Word. Version 0.7.1 targets Windows with Obsidian Desktop 1.15.1 or later and a local Zotero library. The standalone plugin includes SQLite and an offline DOCX exporter. No Python, system Pandoc or additional Obsidian plugins are required.
 
 ## Installation and updates
 
@@ -22,7 +22,7 @@ Read PDFs and HTML articles next to your notes, quote a passage with its source 
 
 3. Open Obsidian and enable **ZotWrite** under **Settings → Community plugins**. The status bar shows the library and item counts when indexing finishes. To open Zotero when you start the plugin, enable **Open Zotero at startup**. The system’s Zotero URI handler may bring the active window to the front. This option is off by default.
 
-For a manual update, replace the three files with Obsidian closed. Keep `data.json` for settings and citation key history. Older standalone builds may have extra files. Version 0.7.0 reads its own bundled resources. The repository’s `Start.cmd` is only for the [legacy ZotLit prototype](../PROTOTYPE.ru.md).
+For a manual update, replace the three files with Obsidian closed. Keep `data.json` for settings and citation key history. Older standalone builds may have extra files. Version 0.7.1 reads its own bundled resources. The repository’s `Start.cmd` is only for the [legacy ZotLit prototype](../PROTOTYPE.ru.md).
 
 ## Upgrading from Zotero Science
 

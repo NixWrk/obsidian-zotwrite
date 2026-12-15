@@ -373,8 +373,9 @@ class BibliographyWidget extends WidgetType {
     return JSON.stringify(this.entries) === JSON.stringify(other.entries);
   }
   toDOM(view: EditorView) {
-    const root = view.dom.ownerDocument.createDocumentFragment().createDiv();
-    root.className = "zs-bibliography";
+    const root = view.dom.ownerDocument.adoptNode(
+      createDiv({ cls: "zs-bibliography" }),
+    );
     for (const [key, text] of this.entries) {
       const line = root.createDiv({ text });
       line.dataset.cite = key;
@@ -433,9 +434,12 @@ class CiteWidget extends WidgetType {
     );
   }
   toDOM(view: EditorView) {
-    const el = view.dom.ownerDocument.createDocumentFragment().createSpan();
-    el.className = this.missing ? "zs-missing" : "zs-citation";
-    el.textContent = this.label;
+    const el = view.dom.ownerDocument.adoptNode(
+      createSpan({
+        cls: this.missing ? "zs-missing" : "zs-citation",
+        text: this.label,
+      }),
+    );
     if (!this.missing) this.plugin.citationLink(el, this.keys);
     return el;
   }

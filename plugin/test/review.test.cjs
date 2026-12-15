@@ -69,8 +69,20 @@ test("bundled SQLite worker receives a binary module and reads a snapshot", asyn
   );
   const unpack = (name) => inflateRawSync(Buffer.from(assets[name], "base64"));
   const code = unpack("indexer.cjs").toString("utf8");
-  const self = {};
+  const requests = [];
+  const self = { location: { href: "blob:app://obsidian/worker" } };
   vm.runInNewContext(code, {
+    importScripts() {},
+    fetch(url) {
+      requests.push(url);
+      throw Error("unexpected fetch");
+    },
+    XMLHttpRequest: class {
+      constructor() {
+        requests.push("XHR");
+        throw Error("unexpected XHR");
+      }
+    },
     self,
     WebAssembly,
     TextDecoder,
@@ -97,7 +109,112 @@ test("bundled SQLite worker receives a binary module and reads a snapshot", asyn
     });
     assert.equal(message.error, undefined);
     assert.equal(message.rows[0][0][0], 123);
+    assert.deepEqual(requests, []);
   } finally {
     db.close();
+  }
+});
+
+test("attachment readers reject nonlocal or mismatched paths before doing I/O", async () => {
+  const path = require("node:path");
+  const err = { message: api.t("unavailableAttachment") };
+  for (const name of [
+    "relative.html",
+    "//server/share/doc.html",
+    path.resolve("prefs.js"),
+    path.resolve("data.pdf"),
+  ]) {
+    await assert.rejects(api.readHtml({ path: name, kind: "html" }), err);
+  }
+  const invalid = { path: path.resolve("file.html"), kind: "pdf" };
+  await assert.rejects(api.pdfStat(invalid), err);
+  await assert.rejects(api.readPdf(invalid), err);
+  await assert.rejects(
+    api.readPdf({ path: path.resolve("doc.pdf"), kind: "html" }),
+    err,
+  );
+});
+
+test("Zotero style discovery reads only CSL files in the registered styles folder", async () => {
+  const os = require("node:os"),
+    path = require("node:path");
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "zw-style-"));
+  const home = path.join(root, "Zotero", "Zotero"),
+    styles = path.join(home, "styles");
+  const previous = process.env.APPDATA;
+  fs.mkdirSync(styles, { recursive: true });
+  const files = new Map([
+    [path.join(home, "profiles.ini"), "[Profile0]\nName=default\nPath=.\n"],
+    [
+      path.join(home, "prefs.js"),
+      'user_pref("extensions.zotero.useDataDir", true);\nuser_pref("extensions.zotero.dataDir", ' +
+        JSON.stringify(home) +
+        ");\n",
+    ],
+    [path.join(styles, "example.csl"), "<style><citation/></style>"],
+    [path.join(styles, "ignore.txt"), "irrelevant"],
+    [path.join(home, "other.csl"), "outside"],
+  ]);
+  try {
+    for (const [name, value] of files) fs.writeFileSync(name, value);
+    process.env.APPDATA = root;
+    const seen = [];
+    for await (const style of api.installedStyles())
+      seen.push([style.key, await style.read()]);
+    assert.deepEqual(seen, [["zotero:example", "<style><citation/></style>"]]);
+  } finally {
+    if (previous === undefined) delete process.env.APPDATA;
+    else process.env.APPDATA = previous;
+    for (const name of files.keys())
+      if (fs.existsSync(name)) fs.unlinkSync(name);
+    for (const dir of [styles, home, path.dirname(home), root])
+      fs.rmdirSync(dir);
+  }
+});
+
+test("quote button uses the reader window and is removed on close", async () => {
+  const { buildSync } = require("esbuild");
+  const vm = require("node:vm");
+  const code = buildSync({
+    entryPoints: ["src/reader.ts"],
+    platform: "node",
+    bundle: true,
+    external: ["obsidian"],
+    format: "cjs",
+    write: false,
+  }).outputFiles[0].text;
+  const main = new JSDOM();
+  const popout = new JSDOM("<section><article>Text</article></section>", {
+    pretendToBeVisual: true,
+  });
+  const win = popout.window;
+  const module = { exports: {} };
+  const host = { ItemView: class {} };
+  vm.runInNewContext(code, {
+    module,
+    require: (key) => (key === "obsidian" ? host : require(key)),
+    createEl(tag, opts) {
+      const el = main.window.document.createElement(tag);
+      el.className = opts.cls;
+      el.textContent = opts.text;
+      return el;
+    },
+  });
+  const reader = new module.exports.Reader({}, {});
+  const article = win.document.querySelector("article");
+  const release = reader.bind(article, () => ({
+    range: { getBoundingClientRect: () => ({ left: 60, top: 100 }) },
+  }));
+  try {
+    article.dispatchEvent(new win.Event("pointerup", { bubbles: true }));
+    await new Promise((resolve) => win.requestAnimationFrame(resolve));
+    const button = win.document.querySelector("button.zs-drag");
+    assert.equal(button.ownerDocument, win.document);
+    assert.equal(main.window.document.querySelector("button"), null);
+    release();
+    assert.equal(win.document.querySelector("button"), null);
+  } finally {
+    win.close();
+    main.window.close();
   }
 });

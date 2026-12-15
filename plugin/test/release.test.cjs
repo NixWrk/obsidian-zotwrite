@@ -85,7 +85,18 @@ test("installable ZIP contains exactly the three release assets with embedded re
   }))
     assert.ok(unpack(name).equals(fs.readFileSync(path)), name);
   assert.ok(zip[prefix + "main.js"].length < 5000000);
-  assert.ok(!("pandoc.wasm" in packed));
+  assert.deepEqual(
+    Object.keys(packed).filter((name) => name.endsWith(".wasm")),
+    ["sql-wasm.wasm"],
+  );
+  const digest = require("node:crypto")
+    .createHash("sha256")
+    .update(unpack("sql-wasm.wasm"))
+    .digest("hex");
+  assert.ok(
+    fs.readFileSync("NOTICES.md", "utf8").includes(digest),
+    "Update the documented SQLite WASM checksum when changing sql.js",
+  );
   assert.doesNotMatch(js, /child_process|navigator\.clipboard|\.getFiles\(\)/);
   for (const name of ["indexer.cjs"]) {
     const self = {};

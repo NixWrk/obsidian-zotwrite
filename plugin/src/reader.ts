@@ -7,7 +7,7 @@ import {
   Notice,
   MarkdownView,
 } from "obsidian";
-import { readFile } from "node:fs/promises";
+import { readHtml } from "./catalog";
 import { createHash } from "node:crypto";
 import { type Item, type Clip, type Mark, versionLabels, clean } from "./model";
 import { renderHtml, serialize, offsets, highlight, linkNumbers } from "./html";
@@ -138,7 +138,7 @@ export class Reader extends ItemView {
     };
     try {
       if (file.kind === "html") {
-        const raw = await readFile(file.path, "utf8");
+        const raw = await readHtml(file);
         if (this.seq !== token) return;
         const rendered = renderHtml(article, raw, file.key);
         sourceMap = rendered.sourceMap;
@@ -194,9 +194,7 @@ export class Reader extends ItemView {
           );
           if (source && partner) {
             const [raw, original] = await Promise.all(
-              [source, partner].map((f) =>
-                readFile(f.path, "utf8").catch(() => ""),
-              ),
+              [source, partner].map((f) => readHtml(f).catch(() => "")),
             );
             if (token !== this.seq) return;
             const map = readMap(article.ownerDocument, raw);
@@ -374,9 +372,14 @@ export class Reader extends ItemView {
   bind(article: HTMLElement, capture: () => Clip | undefined) {
     const doc = article.ownerDocument,
       win = doc.defaultView!;
-    const handle = doc.createDocumentFragment().createEl("button");
-    handle.textContent = t("quote");
-    handle.title = t("quoteHint");
+    const handle = doc.adoptNode(
+      createEl("button", {
+        cls: "zs-drag",
+        text: t("quote"),
+        title: t("quoteHint"),
+        attr: { type: "button" },
+      }),
+    );
     handle.onkeydown = (e) => {
       if (clip && (e.key === "Enter" || e.key === " ")) {
         e.preventDefault();
@@ -385,7 +388,6 @@ export class Reader extends ItemView {
         clear();
       }
     };
-    handle.className = "zs-drag";
     let clip: Clip | undefined,
       dragging = false,
       frame = 0;

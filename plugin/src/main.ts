@@ -13,10 +13,9 @@ import {
   TFile,
   normalizePath,
 } from "obsidian";
-import { readFile } from "node:fs/promises";
 import { compactDocx } from "./compact";
 declare const ZOTWRITE_PANDOC: boolean;
-import { scan, type CatalogRows } from "./catalog";
+import { readHtml, scan, type CatalogRows } from "./catalog";
 
 import {
   bind,
@@ -389,7 +388,7 @@ export default class ZotWrite extends Plugin {
       );
       for (const p of el.querySelectorAll("p"))
         if (/^:::\s*\{#refs\}\s*:::$/.test(p.textContent?.trim() || "")) {
-          const div = el.ownerDocument.createDocumentFragment().createDiv();
+          const div = el.ownerDocument.adoptNode(createDiv());
           for (const [key, value] of bibliography) {
             const line = div.createEl("p", { text: value });
             line.id = "zs-" + key;
@@ -413,8 +412,7 @@ export default class ZotWrite extends Plugin {
           if (!label) continue;
           const hit = node.splitText(c.from);
           hit.splitText(c.to - c.from);
-          const a = el.ownerDocument.createDocumentFragment().createEl("a");
-          a.textContent = label;
+          const a = el.ownerDocument.adoptNode(createEl("a", { text: label }));
           this.citationLink(a, c.keys);
           hit.replaceWith(a);
         }
@@ -665,7 +663,7 @@ export default class ZotWrite extends Plugin {
           for (const f of item.files.filter((f) => f.kind === "html")) {
             const restored = restoreMath(
               clip.plain,
-              await readFile(f.path, "utf8"),
+              await readHtml(f),
               format,
               view.containerEl.ownerDocument,
             );
@@ -681,10 +679,7 @@ export default class ZotWrite extends Plugin {
           clip.file,
           item.files,
           async (f) =>
-            readMap(
-              view.containerEl.ownerDocument,
-              await readFile(f.path, "utf8"),
-            ),
+            readMap(view.containerEl.ownerDocument, await readHtml(f)),
           inspectPdf,
         );
         const partner = mapped.partner;
@@ -741,7 +736,7 @@ export default class ZotWrite extends Plugin {
           );
           const matches = new Map<string, Hit>();
           for (const original of originals) {
-            const orig = align(context, await readFile(original.path, "utf8"));
+            const orig = align(context, await readHtml(original));
             if (!orig || !/[a-z]{3}/i.test(orig) || /[а-яё]{3}/i.test(orig))
               continue;
             const translated = findParagraph(orig, indices, item.csl.page);

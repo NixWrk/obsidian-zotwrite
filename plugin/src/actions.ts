@@ -50,10 +50,9 @@ export class Actions {
     );
     p.registerEditorExtension(
       showPanel.of((view) => {
-        const root = view.dom.ownerDocument
-          .createDocumentFragment()
-          .createDiv();
-        root.className = "zs-strip";
+        const root = view.dom.ownerDocument.adoptNode(
+          createDiv({ cls: "zs-strip" }),
+        );
         const info = () => view.state.field(editorInfoField, false);
         const file = () => info()?.file;
         root.onpointerdown = () => {

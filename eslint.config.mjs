@@ -15,6 +15,12 @@ export default [
         "error",
         {
           selector:
+            "CallExpression[callee.property.name=/^(createElement|createDocumentFragment)$/]",
+          message:
+            "Use Obsidian’s createEl, createDiv, createSpan or createFragment helpers.",
+        },
+        {
+          selector:
             "AssignmentExpression[left.property.name=/^(innerHTML|outerHTML)$/]",
           message: "Build article DOM from safe nodes.",
         },
@@ -35,6 +41,24 @@ export default [
             {
               name: "fs/promises",
               message: "Use the read-only imports from node:fs/promises.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["plugin/src/*.ts", "plugin/src/*.js"],
+    ignores: ["plugin/src/catalog.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["fs", "fs/*", "node:fs", "node:fs/*"],
+              message:
+                "Use the read-only Zotero catalog helpers or the Obsidian vault API.",
             },
           ],
         },

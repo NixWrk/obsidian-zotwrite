@@ -1,19 +1,19 @@
-## ZotWrite 0.7.0
+## ZotWrite 0.7.1
 
 **English**
 
-- **Find article** opens a Zotero tab on the right. Expand libraries and collections, include nested folders, search within the selection and open an attachment or insert a citation. The command palette still offers **Quick search in a dialog**.
-- Titles, authors, year and journal are displayed separately. Hover over authors to see the full list. The selected CSL style still controls references in the note and in Word.
-- Includes the HTML parser, dependency and review fixes from 0.6.1. The plugin reads local Zotero files outside the vault.
+- Switched the editor toolbar, citations, bibliography and quote button to Obsidian DOM helpers. The controls use the document of their own window.
+- Centralized local Zotero access in the catalog reader. Attachment readers check the path and file type before opening a file. Browsing local libraries still requires read access outside the vault.
+- Added checks for the embedded SQLite module, offline catalog queries and the quote button in a separate window.
 
 **Русский**
 
-- **Найти статью** открывает вкладку Zotero справа. Раскройте библиотеку, выберите коллекцию и откройте статью или вставьте ссылку. Можно включить вложенные папки и искать по выбранной ветке. В палитре команд остался **Быстрый поиск в окне**.
-- Название, авторы, год и журнал выделены отдельно. При наведении виден весь список авторов. Оформление библиографии в заметке и Word определяет выбранный стиль CSL.
-- Включены исправления проверки версии 0.6.1. Для доступа к локальной библиотеке плагин читает файлы Zotero за пределами хранилища.
+- Панель редактора, ссылки, библиография и кнопка цитирования создаются через функции Obsidian с привязкой к своему окну.
+- Чтение файлов Zotero сосредоточено в модуле каталога. Перед открытием вложения плагин проверяет путь и тип файла. Для работы с локальными библиотеками по-прежнему нужен доступ на чтение за пределами хранилища.
+- Добавлены проверки встроенного модуля SQLite, чтения каталога без сети и кнопки цитирования в отдельном окне.
 
 **BRAT** · `NixWrk/obsidian-zotwrite`
 
 **Manual installation / Ручная установка** · `.obsidian/plugins/zotwrite/` → `main.js`, `manifest.json`, `styles.css`
 
-[English guide](https://github.com/NixWrk/obsidian-zotwrite/blob/0.7.0/plugin/README.md) · [Инструкция на русском](https://github.com/NixWrk/obsidian-zotwrite/blob/0.7.0/plugin/README.ru.md)
+[English guide](https://github.com/NixWrk/obsidian-zotwrite/blob/0.7.1/plugin/README.md) · [Инструкция на русском](https://github.com/NixWrk/obsidian-zotwrite/blob/0.7.1/plugin/README.ru.md)

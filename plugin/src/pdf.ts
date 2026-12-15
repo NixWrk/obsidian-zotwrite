@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import { t } from "./i18n";
 import { loadPdfJs } from "obsidian";
-import { readFile, stat } from "node:fs/promises";
+import { readPdf, pdfStat } from "./catalog";
 import { pageText, type Index } from "./match";
 import type { Attachment } from "./model";
 export async function openPdf(f: Attachment, expectedHash?: string) {
-  const data = new Uint8Array(await readFile(f.path));
+  const data = new Uint8Array(await readPdf(f));
   if (
     expectedHash &&
     createHash("sha256").update(data).digest("hex") !== expectedHash
@@ -31,7 +31,7 @@ export class IndexCache {
   cache = new Map<string, Promise<Index>>();
   closed = false;
   async get(file: Attachment) {
-    const info = await stat(file.path);
+    const info = await pdfStat(file);
     const key = file.key + file.path + info.mtimeMs + ":" + info.size;
     if (!this.cache.has(key)) {
       if (this.cache.size >= 4)
