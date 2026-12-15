@@ -93,6 +93,6 @@ Copy and paste events in the reader use a temporary token that expires after thr
 
 ---
 
-[Build from source](plugin/README.md#development) · [License](plugin/LICENSE) · [Credits](plugin/NOTICES.md) · [Roadmap](ROADMAP.md) · [Legacy ZotLit prototype](PROTOTYPE.ru.md)
+[Build from source](plugin/README.md#development) · [License](plugin/LICENSE) · [Credits](plugin/NOTICES.md) · [Roadmap (RU)](docs/ROADMAP.ru.md) · [Legacy ZotLit prototype](PROTOTYPE.ru.md)
 
 `Start.cmd` runs the legacy prototype. Use the [release files](https://github.com/NixWrk/obsidian-zotwrite/releases/latest) for ZotWrite.

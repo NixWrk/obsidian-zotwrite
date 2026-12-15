@@ -184,4 +184,4 @@ The standard build produces `plugin/dist/zotwrite/` and a local `plugin/dist/zot
 
 Update the root manifest, versions.json, package files and plugin/RELEASE.md before pushing a numeric version tag. The [release workflow](../.github/workflows/release.yml) runs tests and generates GitHub attestations for the three published files.
 
-[Third-party notices](NOTICES.md) · [DOCX merger license](src/vendor/LICENSE) · [Roadmap](../ROADMAP.md)
+[Third-party notices](NOTICES.md) · [DOCX merger license](src/vendor/LICENSE) · [Roadmap (RU)](../docs/ROADMAP.ru.md)

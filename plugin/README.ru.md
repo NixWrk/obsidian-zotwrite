@@ -193,4 +193,4 @@ npm run lint
 npm test
 ```
 
-Сборка создаёт папку `plugin/dist/zotwrite/` и локальный ZIP. Команда `npm run build:pandoc` собирает вариант с прежним движком Pandoc WASM в `plugin/dist/pandoc/`. Его main.js превышает лимит 5 МБ для Sync Standard. В одном хранилище используйте одну сборку. Для дополнительного теста карты задайте `ZOTWRITE_FIXTURE` с путём к папке fixture из тестового комплекта Zotero Automation. См. [лицензии и авторство](NOTICES.md), [лицензию модуля DOCX](src/vendor/LICENSE) и [план разработки](../ROADMAP.md).
+Сборка создаёт папку `plugin/dist/zotwrite/` и локальный ZIP. Команда `npm run build:pandoc` собирает вариант с прежним движком Pandoc WASM в `plugin/dist/pandoc/`. Его main.js превышает лимит 5 МБ для Sync Standard. В одном хранилище используйте одну сборку. Для дополнительного теста карты задайте `ZOTWRITE_FIXTURE` с путём к папке fixture из тестового комплекта Zotero Automation. См. [лицензии и авторство](NOTICES.md), [лицензию модуля DOCX](src/vendor/LICENSE) и [план разработки](../docs/ROADMAP.ru.md).
