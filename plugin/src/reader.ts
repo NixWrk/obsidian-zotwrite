@@ -5,7 +5,6 @@ import {
   ItemView,
   WorkspaceLeaf,
   Notice,
-  MarkdownView,
 } from "obsidian";
 import { readHtml } from "./catalog";
 import { createHash } from "node:crypto";
@@ -326,6 +325,11 @@ export class Reader extends ItemView {
       const reset = button("100%", t("resetZoom"), () => scaleTo(1));
       reset.addClass("zs-zoom");
       const larger = button("+", t("zoomIn"), () => scaleTo(zoom + 0.15));
+      if (file.kind === "pdf") {
+        button(t("readingWidth"), t("readingHint"), () =>
+          scaleTo(Math.max(1, 850 / Math.max(1, scroller.clientWidth - 24))),
+        );
+      }
       const capture = (): Clip | undefined => {
         const win = article.ownerDocument.defaultView!,
           s = win.getSelection();
@@ -366,7 +370,7 @@ export class Reader extends ItemView {
           },
         };
       };
-      cleanups.push(this.bind(article, capture));
+      cleanups.push(this.bind(article, capture, cite));
     } catch (e) {
       if (token === this.seq) {
         article.setText(t("readError") + String(e));
@@ -374,7 +378,11 @@ export class Reader extends ItemView {
       }
     }
   }
-  bind(article: HTMLElement, capture: () => Clip | undefined) {
+  bind(
+    article: HTMLElement,
+    capture: () => Clip | undefined,
+    cite: HTMLButtonElement,
+  ) {
     const doc = article.ownerDocument,
       win = doc.defaultView!;
     const handle = doc.adoptNode(
@@ -385,19 +393,20 @@ export class Reader extends ItemView {
         attr: { type: "button" },
       }),
     );
-    handle.onkeydown = (e) => {
-      if (clip && (e.key === "Enter" || e.key === " ")) {
-        e.preventDefault();
-        const dest = this.plugin.note();
-        if (dest) this.plugin.insert(dest, clip.item, clip);
-        clear();
-      }
+    // A native button also fires click for keyboard and assistive activation.
+    handle.onclick = () => {
+      if (!clip) return;
+      const dest = this.plugin.note();
+      if (dest) this.plugin.insert(dest, clip.item, clip);
+      else new Notice(t("editNote"));
+      clear();
     };
     let clip: Clip | undefined,
       dragging = false,
+      fromButton = false,
       frame = 0;
     const clear = () => {
-      handle.remove();
+      handle.replaceWith(cite);
       clip = undefined;
       dragging = false;
       win.cancelAnimationFrame(frame);
@@ -409,29 +418,7 @@ export class Reader extends ItemView {
       frame = win.requestAnimationFrame(() => {
         clip = capture();
         if (!clip) return clear();
-        doc.body.append(handle);
-        const rect = clip.range.getBoundingClientRect();
-        const lines = clip.range.getClientRects();
-        const last = lines[lines.length - 1];
-        const bounds = pane.getBoundingClientRect();
-        const width = handle.offsetWidth,
-          height = handle.offsetHeight;
-        const right = Math.min(win.innerWidth, bounds.right) - width - 8;
-        const bottom = Math.min(win.innerHeight, bounds.bottom) - height - 4;
-        // Prefer whitespace at the end of the selection over covering adjacent lines.
-        const beside =
-          last &&
-          last.right + 8 <= right &&
-          last.bottom <= bounds.bottom &&
-          last.top >= bounds.top;
-        const x = beside ? last.right + 8 : rect.left;
-        const y = beside
-          ? (last.top + last.bottom - height) / 2
-          : rect.top - height - 6 >= bounds.top
-            ? rect.top - height - 6
-            : rect.bottom + 6;
-        handle.style.left = Math.max(0, Math.min(x, right)) + "px";
-        handle.style.top = Math.max(bounds.top, Math.min(y, bottom)) + "px";
+        cite.replaceWith(handle);
       });
     };
     const start = (event: PointerEvent) => {
@@ -450,6 +437,7 @@ export class Reader extends ItemView {
         return clear();
       event.preventDefault();
       event.stopPropagation();
+      fromButton = event.target === handle;
       dragging = true;
       handle.setPointerCapture(event.pointerId);
     };
@@ -457,9 +445,8 @@ export class Reader extends ItemView {
       const selected = clip;
       if (!selected || !dragging) return;
       const target = doc.elementFromPoint(e.clientX, e.clientY);
-      const view = this.app.workspace
-        .getLeavesOfType("markdown")
-        .map((l) => l.view as MarkdownView)
+      const view = this.plugin
+        .markdownViews()
         .find(
           (v) => v.getMode() === "source" && v.containerEl.contains(target),
         );
@@ -467,14 +454,15 @@ export class Reader extends ItemView {
         x: e.clientX,
         y: e.clientY,
       });
-      const click = target === handle;
+      const click = fromButton && target === handle;
+      if (click) return handle.click();
       clear();
-      const dest = view || (click ? this.plugin.note() : null);
-      if (!dest || (!click && pos == null)) {
+      if (target === handle || article.contains(target)) return;
+      if (!view || pos == null) {
         new Notice(t("drop"));
         return;
       }
-      this.plugin.insert(dest, selected.item, selected, pos ?? undefined);
+      this.plugin.insert(view, selected.item, selected, pos);
     };
     handle.onpointercancel = clear;
     const copy = (e: ClipboardEvent) => {
@@ -497,8 +485,6 @@ export class Reader extends ItemView {
     win.addEventListener("pointerdown", start, true);
     win.addEventListener("pointerup", refresh, true);
     article.addEventListener("copy", copy, true);
-    const pane = article.parentElement!;
-    pane.addEventListener("scroll", clear);
     return () => {
       clear();
       win.removeEventListener("focusin", dismiss, true);
@@ -507,7 +493,6 @@ export class Reader extends ItemView {
       win.removeEventListener("pointerdown", start, true);
       win.removeEventListener("pointerup", refresh, true);
       article.removeEventListener("copy", copy, true);
-      pane.removeEventListener("scroll", clear);
     };
   }
 }

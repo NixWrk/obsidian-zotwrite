@@ -5,6 +5,24 @@ const api = require("../dist/api.cjs");
 const { buildSync } = require("esbuild");
 const vm = require("node:vm");
 
+test("translation labels distinguish a matching PDF key from unrelated source tags", () => {
+  const html = (path) => ({ kind: "html", lang: "RU", path });
+  const files = [
+    { kind: "pdf", key: "Z1234567" },
+    html("translation.html"),
+    html("article [SRC Z1234567].html"),
+    html("other [SRC Z9999999].html"),
+    html("folder [SRC Z1234567]/third.html"),
+  ];
+  assert.deepEqual(api.versionLabels({ files }), [
+    "PDF",
+    "HTML RU · 1",
+    "HTML RU · PDF",
+    "HTML RU · 2",
+    "HTML RU · 3",
+  ]);
+});
+
 function domHelpers(window) {
   const el = window.HTMLElement.prototype;
   el.empty = function () {
@@ -71,6 +89,9 @@ test("sidebar selects nested and same-name collections, retains filters and open
   const root = window.document.querySelector("section");
   const host = {
     ItemView: class {
+      async open() {
+        await this.onOpen();
+      }
       constructor() {
         this.contentEl = root;
       }
@@ -108,7 +129,7 @@ test("sidebar selects nested and same-name collections, retains filters and open
     actions: { reload: () => events.push("reload") },
   };
   const view = new LibraryView({}, plugin);
-  await view.onOpen();
+  await view.open();
   const get = (sel) => root.querySelector(sel);
   const all = (sel) => Array.from(root.querySelectorAll(sel));
   const folder = (title) => get('.zs-folder[title="' + title + '"]');
@@ -251,6 +272,15 @@ test("Zotero rows give distinct paths for duplicate names and literal separators
         [
           [10, "publicationTitle", "Journal X"],
           [10, "title", "Paper A"],
+          [
+            10,
+            "extra",
+            "DOI: 10.1234/old\nPMID: 456\nArticle Number: e778\nPrivate comment",
+          ],
+          [10, "DOI", "https://doi.org/10.1234/new"],
+          [10, "date", "2020-03-00 March 2020"],
+          [10, "accessDate", "2024-08-16 14:55:12"],
+          [10, "journalAbbreviation", "J X"],
           [11, "title", "Paper B"],
         ],
         [],
@@ -266,6 +296,15 @@ test("Zotero rows give distinct paths for duplicate names and literal separators
       "",
       folder,
     );
+    const data = catalog.items.find((i) => i.id === 10).csl;
+    assert.equal(data.type, "article-journal");
+    assert.equal(data.DOI, "10.1234/new");
+    assert.equal(data.number, "e778");
+    assert.equal(data.PMID, "456");
+    assert.equal(data["container-title-short"], "J X");
+    assert.deepEqual(data.issued["date-parts"], [[2020, 3]]);
+    assert.deepEqual(data.accessed["date-parts"], [[2024, 8, 16]]);
+    assert.doesNotMatch(JSON.stringify(data), /Private comment/);
     const tree = api.collectionTree(catalog);
     const branch = tree.get("My library").children.get("1");
     assert.equal(branch.name, "A / B");

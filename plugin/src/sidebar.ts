@@ -31,7 +31,7 @@ export class LibraryView extends ItemView {
   private scopePath = "";
   private dirty = false;
   private timer = 0;
-  private loaded = false;
+  private treeInitialized = false;
   private shown = pageSize;
   constructor(
     leaf: WorkspaceLeaf,
@@ -118,7 +118,7 @@ export class LibraryView extends ItemView {
       if (e.key === "Enter") {
         const current = this.rows[this.active].choice;
         if (e.shiftKey) this.insert(current);
-        else this.open(current);
+        else this.openChoice(current);
         return;
       }
       const next = this.active + (e.key === "ArrowDown" ? 1 : -1);
@@ -232,7 +232,7 @@ export class LibraryView extends ItemView {
         toggle.onclick = () => expand(group.hidden);
         expand(
           this.expanded.has(id) ||
-            (!this.loaded && !node.path && dict.size === 1),
+            (!this.treeInitialized && !node.path && dict.size === 1),
         );
         for (const child of node.children.values())
           add(group, lib, child, trail);
@@ -264,7 +264,7 @@ export class LibraryView extends ItemView {
       this.scopePath = "";
       this.renderScope();
     }
-    this.loaded = true;
+    this.treeInitialized = true;
     this.tree.scrollTop = scroll;
     this.list(this.shown, previousKey);
     this.results.scrollTop = top;
@@ -274,7 +274,7 @@ export class LibraryView extends ItemView {
     if (note) this.plugin.insert(note, choice.item);
     else new Notice(t("firstEdit"));
   }
-  private open({ item, files }: Choice) {
+  private openChoice({ item, files }: Choice) {
     if (files?.length && files.length !== item.files.length)
       void this.plugin
         .open(item, { attachment: files[0].key })
@@ -323,7 +323,7 @@ export class LibraryView extends ItemView {
         const { item, files } = choice;
         const row = this.results.createDiv("zs-result");
         this.rows.push({ choice, row });
-        workInfo(row, item, () => this.open(choice));
+        workInfo(row, item, () => this.openChoice(choice));
         const controls = row.createDiv("zs-formats");
         const versions = versionLabels(item);
         if (!files?.length)

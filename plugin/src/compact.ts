@@ -230,6 +230,26 @@ export async function compactDocx(input: Input) {
       label,
     );
   }
+  function referenceText(key: string, title: string) {
+    const doi = items.get(key)?.csl.DOI;
+    if (live || !doi || !/^10\.\d{4,9}\/[^\s<>"\\]+$/i.test(doi))
+      return run(title);
+    const start = title.lastIndexOf(doi);
+    if (start < 0) return run(title);
+    const id = relationship(
+      "hyperlink",
+      "https://doi.org/" + doi.replaceAll("#", "%23").replaceAll("?", "%3F"),
+    );
+    return (
+      run(title.slice(0, start)) +
+      '<w:hyperlink r:id="' +
+      id +
+      '">' +
+      run(doi) +
+      "</w:hyperlink>" +
+      run(title.slice(start + doi.length))
+    );
+  }
   function refs() {
     const entries = [...bibliography].map(
       ([key, title], i) =>
@@ -238,7 +258,7 @@ export async function compactDocx(input: Input) {
         '" w:name="' +
         anchors.get(key) +
         '"/>' +
-        run(title) +
+        referenceText(key, title) +
         '<w:bookmarkEnd w:id="' +
         (1 + i) +
         '"/>',

@@ -15,6 +15,7 @@ import {
 import { showPanel } from "@codemirror/view";
 import type ZotWrite from "./main";
 import { baseStyle, baseLabel } from "./styles";
+import { parse } from "./citations";
 import type { Profile } from "./word";
 
 function button(
@@ -97,7 +98,7 @@ export class Actions {
     const bar = root.createDiv("zs-actions");
     button(bar, "library", t("find"), this.search);
     button(bar, "list-ordered", t("sources"), () => void this.sources());
-    button(bar, "file-output", "Word", (e) => this.word(e));
+    button(bar, "file-output", "Word", () => new WordExport(this.p).open());
     button(bar, "list-checks", t("check"), () => this.check(), true);
     const style = button(bar, "sliders-horizontal", t("settings"), () =>
       new Preferences(this.p).open(),
@@ -145,30 +146,87 @@ export class Actions {
       notice.hide();
     }
   }
-  word(event: MouseEvent) {
-    const menu = new Menu();
-    for (const [id, title, icon] of [
-      ["editing", t("editProfile"), "file-pen-line"],
-      ["delivery", t("shareProfile"), "send"],
-      ["local", t("localProfile"), "folder-open"],
-    ] as const)
-      menu.addItem((i) =>
-        i
-          .setTitle(title)
-          .setIcon(icon)
-          .onClick(() => this.export(id)),
-      );
-    menu.addSeparator().addItem((i) =>
-      i
-        .setTitle(t("wordStyle"))
-        .setIcon("sliders-horizontal")
-        .onClick(() => new Preferences(this.p).open()),
-    );
-    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    menu.showAtPosition({ x: rect.left, y: rect.bottom });
+}
+
+class WordExport extends Modal {
+  constructor(private p: ZotWrite) {
+    super(p.app);
   }
-  export(id: Profile) {
-    void this.p.exportWord(id).catch((e) => this.p.warn(e));
+  onOpen() {
+    const p = this.p,
+      root = this.contentEl,
+      view = p.note();
+    this.setTitle("Word");
+    if (!view?.file) {
+      root.createEl("p", { text: t("openNote") });
+      return;
+    }
+    root.addClass("zs-settings");
+    root.createDiv({ cls: "zs-note-name", text: view.file.basename });
+    const keys = new Set(parse(view.editor.getValue()).flatMap((c) => c.keys));
+    const records = new Set(Array.from(keys, (k) => p.items.get(k)));
+    const web: string[] = [],
+      incomplete: string[] = [],
+      missing: string[] = [];
+    for (const key of keys) if (!p.items.has(key)) missing.push(key);
+    for (const item of records) {
+      if (!item) continue;
+      const c = item.csl;
+      if (c.type === "webpage" || c.type === "post-weblog")
+        web.push(c.title || item.cite);
+      if (c.type === "article-journal") {
+        const fields: string[] = [];
+        if (!c["container-title"]) fields.push(t("journalField"));
+        if (!c.issued) fields.push(t("yearField"));
+        if (!(c.page || c["article-number"] || c.number))
+          fields.push(t("pagesField"));
+        if (fields.length)
+          incomplete.push((c.title || item.cite) + " — " + fields.join(", "));
+      }
+    }
+    for (const [label, rows] of [
+      [t("notFound").replace(/ · $/, ""), missing],
+      [t("webRecords"), web],
+      [t("incompleteRecords"), incomplete],
+    ] as const) {
+      if (!rows.length) continue;
+      const info = root.createEl("details", { cls: "zs-word-help" });
+      info.createEl("summary", { text: label + " (" + rows.length + ")" });
+      const list = info.createEl("ul");
+      for (const row of rows) list.createEl("li", { text: row });
+    }
+    const label = root.createEl("label", { cls: "zs-keep-links" });
+    const keep = label.createEl("input", { type: "checkbox" });
+    label.createSpan({ text: t("keepLinks") });
+    root.createEl("p", { cls: "zs-meta", text: t("keepHint") });
+    const exportAs = (profile: Profile) => {
+      this.close();
+      void p.exportWord(profile, keep.checked).catch((e) => p.warn(e));
+    };
+    new Setting(root).setDesc(t("publicationHint")).addButton((b) =>
+      b
+        .setButtonText(t("shareProfile"))
+        .setCta()
+        .onClick(() => exportAs("delivery")),
+    );
+    new Setting(root)
+      .setDesc(t("liveHint"))
+      .addButton((b) =>
+        b.setButtonText(t("editProfile")).onClick(() => exportAs("editing")),
+      );
+    const local = new Setting(root).addButton((b) =>
+      b.setButtonText(t("localProfile")).onClick(() => exportAs("local")),
+    );
+    local.settingEl.hidden = true;
+    keep.onchange = () => {
+      local.settingEl.hidden = !keep.checked;
+    };
+    new Setting(root).addButton((b) =>
+      b.setButtonText(t("wordStyle")).onClick(() => {
+        this.close();
+        new Preferences(p).open();
+      }),
+    );
   }
 }
 

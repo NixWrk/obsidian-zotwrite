@@ -6,7 +6,7 @@ import { homedir } from "node:os";
 import { createHash } from "node:crypto";
 import { parse } from "ini";
 
-import type { Attachment, Item, Catalog } from "./model";
+import type { Attachment, Item, Catalog, CslRecord } from "./model";
 export const hash = (s: string | Buffer) =>
   createHash("sha256").update(s).digest("hex");
 type Profile = {
@@ -192,6 +192,47 @@ function readDb(file: string) {
 }
 const fields: Record<string, string> = {
   publicationTitle: "container-title",
+  journalAbbreviation: "container-title-short",
+  shortTitle: "title-short",
+  encyclopediaTitle: "container-title",
+  dictionaryTitle: "container-title",
+  blogTitle: "container-title",
+  forumTitle: "container-title",
+  conferenceName: "event-title",
+  meetingName: "event-title",
+  eventPlace: "event-place",
+  proceedings: "container-title",
+  seriesTitle: "collection-title",
+  seriesNumber: "collection-number",
+  numberOfVolumes: "number-of-volumes",
+  partNumber: "part-number",
+  partTitle: "part-title",
+  section: "section",
+  number: "number",
+  reportNumber: "number",
+  patentNumber: "number",
+  documentNumber: "number",
+  thesisType: "genre",
+  reportType: "genre",
+  manuscriptType: "genre",
+  presentationType: "genre",
+  genre: "genre",
+  websiteType: "genre",
+  status: "status",
+  legalStatus: "status",
+  issuingAuthority: "authority",
+  archive: "archive",
+  archiveLocation: "archive_location",
+  archiveID: "number",
+  repository: "publisher",
+  originalPublisher: "original-publisher",
+  originalPlace: "original-publisher-place",
+  versionNumber: "version",
+  PMID: "PMID",
+  PMCID: "PMCID",
+  medium: "medium",
+  format: "medium",
+  libraryCatalog: "source",
   bookTitle: "container-title",
   proceedingsTitle: "container-title",
   websiteTitle: "container-title",
@@ -214,6 +255,30 @@ const fields: Record<string, string> = {
 };
 const types: Record<string, string> = {
   journalArticle: "article-journal",
+  document: "document",
+  blogPost: "post-weblog",
+  forumPost: "post",
+  dictionaryEntry: "entry-dictionary",
+  encyclopediaArticle: "entry-encyclopedia",
+  standard: "standard",
+  computerProgram: "software",
+  presentation: "speech",
+  manuscript: "manuscript",
+  map: "map",
+  interview: "interview",
+  film: "motion_picture",
+  videoRecording: "motion_picture",
+  audioRecording: "song",
+  tvBroadcast: "broadcast",
+  radioBroadcast: "broadcast",
+  podcast: "broadcast",
+  email: "personal_communication",
+  letter: "personal_communication",
+  artwork: "graphic",
+  case: "legal_case",
+  statute: "legislation",
+  bill: "bill",
+  hearing: "hearing",
   conferencePaper: "paper-conference",
   bookSection: "chapter",
   webpage: "webpage",
@@ -226,6 +291,87 @@ const types: Record<string, string> = {
   patent: "patent",
   dataset: "dataset",
 };
+const dates: Record<string, string> = {
+  date: "issued",
+  issueDate: "issued",
+  dateDecided: "issued",
+  accessDate: "accessed",
+  originalDate: "original-date",
+  filingDate: "submitted",
+};
+
+function dateParts(value: string) {
+  // Zotero stores a sortable YYYY-MM-DD followed by the user's display date.
+  const m = /\b([12]\d{3})(?:-(\d\d)(?:-(\d\d))?)?\b/.exec(value);
+  if (!m) return;
+  const parts = [Number(m[1])],
+    month = Number(m[2]),
+    day = Number(m[3]);
+  if (month > 0 && month <= 12) {
+    parts.push(month);
+    if (day > 0 && day <= new Date(Date.UTC(parts[0], month, 0)).getUTCDate())
+      parts.push(day);
+  }
+  return { "date-parts": [parts] };
+}
+const extraFields = new Map(
+  Object.entries({
+    doi: "DOI",
+    issn: "ISSN",
+    isbn: "ISBN",
+    pmid: "PMID",
+    pmcid: "PMCID",
+    "container-title": "container-title",
+    "container-title-short": "container-title-short",
+    "journal abbreviation": "container-title-short",
+    "publication title": "container-title",
+    volume: "volume",
+    issue: "issue",
+    page: "page",
+    pages: "page",
+    number: "number",
+    "article number": "article-number",
+    "article-number": "article-number",
+    publisher: "publisher",
+    "publisher-place": "publisher-place",
+    edition: "edition",
+    "event-title": "event-title",
+    "event-place": "event-place",
+    "collection-title": "collection-title",
+    "collection-number": "collection-number",
+    language: "language",
+    status: "status",
+    issued: "issued",
+    "original-date": "original-date",
+    accessed: "accessed",
+  }),
+);
+
+export function publicationData(csl: CslRecord, extra = "") {
+  // Only bibliographic variables from Extra may leave the library. Never copy free text.
+  for (const line of extra.split(/\r?\n/)) {
+    const m = /^([^:]{1,48}):\s*(.+)$/.exec(line);
+    if (!m) continue;
+    const field = extraFields.get(m[1].trim().toLowerCase()),
+      value = m[2].trim();
+    if (!field || !value || csl[field]) continue;
+    if (["issued", "original-date", "accessed"].includes(field)) {
+      const date = dateParts(value);
+      if (date) csl[field] = date;
+    } else csl[field] = value;
+  }
+  if (csl.DOI)
+    csl.DOI = csl.DOI.replace(
+      /^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/i,
+      "",
+    ).trim();
+  if (csl["container-title-short"])
+    csl.journalAbbreviation = csl["container-title-short"];
+  if (csl["event-title"]) csl.event = csl["event-title"];
+  if (csl.type === "article-journal" && csl["article-number"])
+    csl.number ??= csl["article-number"];
+}
+
 // Result tuples follow the fixed SELECT list in scan, in worker request order.
 export type CatalogRows = [
   [string][],
@@ -272,7 +418,7 @@ export async function scan(
         "select libraryID,type,groups.name,groupID from libraries left join groups using(libraryID) where type in ('user','group')",
         "select collectionID,collectionName,parentCollectionID,libraryID from collections where collectionID not in (select collectionID from deletedCollections)",
         "select itemID,key,libraryID,typeName from items join itemTypes using(itemTypeID) where typeName not in ('note','annotation','attachment') and itemID not in (select itemID from deletedItems) order by itemID",
-        "select itemID,fieldName,value from itemData join fieldsCombined using(fieldID) join itemDataValues using(valueID) where fieldName not in ('abstractNote','extra')",
+        "select itemID,fieldName,value from itemData join fieldsCombined using(fieldID) join itemDataValues using(valueID) where fieldName != 'abstractNote'",
         "select itemID,creatorType,firstName,lastName,fieldMode from itemCreators join creators using(creatorID) join creatorTypes using(creatorTypeID) order by itemID,orderIndex",
         "select itemID,collectionID from collectionItems",
         "select parentItemID,key,libraryID,linkMode,path from itemAttachments join items using(itemID) where itemID not in (select itemID from deletedItems)",
@@ -361,20 +507,26 @@ export async function scan(
           search: "",
         });
       }
+      const extras = new Map<number, string>();
       for (const [id, f, v] of rows[5]) {
         const a = items.get(id);
         if (!a || !v) continue;
-        if (Object.hasOwn(fields, f)) a.csl[fields[f]] = String(v);
-        if (f === "citationKey") a.raw = String(v);
-        if (f === "date") {
-          const y = String(v).match(/\b[12]\d{3}\b/);
-          if (y) a.csl.issued = { "date-parts": [[Number(y[0])]] };
+        const value = String(v).trim();
+        if (!value) continue;
+        if (Object.hasOwn(fields, f)) a.csl[fields[f]] = value;
+        if (f === "citationKey") a.raw = value;
+        if (f === "extra") extras.set(id, value);
+        if (Object.hasOwn(dates, f)) {
+          const date = dateParts(value);
+          if (date) a.csl[dates[f]] = date;
         }
       }
+      for (const [id, a] of items) publicationData(a.csl, extras.get(id));
       for (const [id, role, first, last, mode] of rows[6]) {
         const a = items.get(id);
         if (!a) continue;
         if (
+          role !== "seriesEditor" &&
           role !== "inventor" &&
           role !== "bookAuthor" &&
           role !== "editor" &&
@@ -383,11 +535,13 @@ export async function scan(
         )
           continue;
         const field =
-          role === "inventor"
-            ? "author"
-            : role === "bookAuthor"
-              ? "container-author"
-              : role;
+          role === "seriesEditor"
+            ? "collection-editor"
+            : role === "inventor"
+              ? "author"
+              : role === "bookAuthor"
+                ? "container-author"
+                : role;
         (a.csl[field] ??= []).push(
           mode ? { literal: last } : { family: last, given: first },
         );

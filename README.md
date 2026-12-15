@@ -14,7 +14,7 @@
 
 Open Zotero once and download the attachments you want to read. Numeric GOST and offline DOCX export are built in. No separate Pandoc installation is required.
 
-In **Settings → Community plugins → Browse**, search for **ZotWrite**. If it appears, select **Install** and then **Enable**.
+In **Settings → Community plugins → Browse**, search for [ZotWrite](https://community.obsidian.md/plugins/zotwrite). Select **Install** and then **Enable**.
 
 <details>
 <summary>Can’t find ZotWrite? Install the three release files manually</summary>
@@ -32,7 +32,7 @@ To update manually, replace those three files. Keep `data.json` for your setting
 ## Your first citation
 
 1. **Find a paper.** Open a note in editing mode and choose **Find article**. Browse Zotero collections or search by title, author or DOI.
-2. **Quote or paraphrase.** Select text in a PDF or HTML article and click **Insert quote**. For a paraphrase, choose **Insert citation** in the search results.
+2. **Quote or paraphrase.** Select text in a PDF or HTML article and click **Insert quote** in the reader header. For a paraphrase, choose **Insert citation** in the search results.
 3. **Check the source.** Click the citation to reopen the paper. Follow the adjacent PDF or HTML link to return to the passage.
 
 ZotWrite adds a bibliography at the end of the note. Markdown keeps the key `[@lane2025]` while Live Preview and Reading view show the formatted citation. Use the sliders to choose a style for one note or the whole vault.
@@ -42,8 +42,10 @@ ZotWrite adds a bibliography at the end of the note. Markdown keeps the key `[@l
 ## Export to Word
 
 - **Edit** — keep live Zotero fields. In Word, use **Zotero → Refresh** with the Zotero add-in.
-- **Share** — send a formatted bibliography with clickable citations.
-- **Personal copy** — open files on this computer. This document contains local paths.
+- **For publication** — link citations to the bibliography and include DOI links in the built-in publication style.
+- **Personal copy** — select **Keep links to PDF and HTML in the text** to reveal this option. This document contains local paths.
+
+The checkbox starts unchecked for each export. The original note keeps its links.
 
 [Set up a journal template](plugin/README.md#word-export)
 
@@ -64,9 +66,11 @@ Copy and paste events in the reader use a temporary token that expires after thr
 
 **[Установка и первая цитата](plugin/README.ru.md) · [Настройки для журнала](plugin/README.ru.md#word) · [Переводы и страницы PDF](plugin/README.ru.md#проверка-перевода-и-страниц)**
 
-В разделе **Настройки → Сторонние плагины → Обзор** найдите **ZotWrite**. Если плагин не появился в каталоге, воспользуйтесь [ручной установкой](plugin/README.ru.md#установка-и-обновление).
+В разделе **Настройки → Сторонние плагины → Обзор** найдите [ZotWrite](https://community.obsidian.md/plugins/zotwrite). Если плагин не появился в каталоге, воспользуйтесь [ручной установкой](plugin/README.ru.md#установка-и-обновление).
 
-Откройте заметку и нажмите **Найти статью**. Справа выберите коллекцию Zotero и откройте PDF или HTML. Выделите текст и нажмите **Вставить цитату**. Если пересказываете своими словами, нажмите **Вставить ссылку** в списке работ. Список литературы появится в конце заметки.
+Откройте заметку и нажмите **Найти статью**. Справа выберите коллекцию Zotero и откройте PDF или HTML. Выделите текст и нажмите **Вставить цитату** в заголовке статьи. Если пересказываете своими словами, нажмите **Вставить ссылку** в списке работ. Список литературы появится в конце заметки.
+
+Для отправки статьи нажмите **Word → Для публикации**. Номера цитирований ведут к списку литературы. Флажок **Оставить ссылки на PDF и HTML в тексте** по умолчанию снят. В заметке все переходы сохраняются.
 
 <details>
 <summary>Доступ к локальным файлам и внешние ссылки</summary>

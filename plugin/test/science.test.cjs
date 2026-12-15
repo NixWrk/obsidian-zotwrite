@@ -35,9 +35,18 @@ test("new ZotWrite links and previous Science links resolve to the same PDF", ()
       api.wordInput(note, items, "local").text,
       /example\.pdf#page=5/,
     );
-    assert.ok(
-      api.wordInput(note, items, "delivery").text.includes("obsidian://"),
-    );
+    for (const mode of ["delivery", "editing"]) {
+      const out = api.wordInput(note, items, mode).text;
+      assert.doesNotMatch(out, /obsidian:|· \[PDF/);
+      assert.ok(
+        out.includes(
+          mode === "delivery"
+            ? "Example $a^2$ [@example, p. 127]."
+            : "Example $a^2$. [@example, p. 127]",
+        ),
+      );
+      assert.match(api.wordInput(note, items, mode, true).text, /obsidian:/);
+    }
   }
 });
 test("CSL rendered, code and metadata ignored", () => {

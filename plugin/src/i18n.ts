@@ -6,6 +6,11 @@ const messages = {
   ],
   prevPage: ["Previous page", "Предыдущий лист"],
   nextSheet: ["Next page", "Следующий лист"],
+  readingWidth: ["Read", "Читать"],
+  readingHint: [
+    "Enlarge narrow PDF pages for reading. Click the percentage to reset.",
+    "Увеличить узкую страницу PDF. Нажмите на проценты, чтобы вернуть масштаб.",
+  ],
   zoomIn: ["Zoom in", "Увеличить"],
   zoomOut: ["Zoom out", "Уменьшить"],
   quickFind: ["Quick search in a dialog", "Быстрый поиск в окне"],
@@ -58,7 +63,30 @@ const messages = {
     "Edit · live Zotero citations",
     "Редактировать · живые ссылки Zotero",
   ],
-  shareProfile: ["Share · clickable links", "Передать · кликабельные ссылки"],
+  shareProfile: ["For publication", "Для публикации"],
+  keepLinks: [
+    "Keep links to PDF and HTML in the text",
+    "Оставить ссылки на PDF и HTML в тексте",
+  ],
+  keepHint: [
+    "These links require Obsidian and your library. Citations and references are always included.",
+    "Для перехода нужны Obsidian и ваша библиотека. Цитирования и список литературы сохранятся в любом случае.",
+  ],
+  publicationHint: [
+    "Citations link to the bibliography inside the document.",
+    "Цитирования ведут к списку литературы в самом документе.",
+  ],
+  journalField: ["journal", "журнал"],
+  yearField: ["year", "год"],
+  pagesField: ["pages or article number", "страницы или номер статьи"],
+  webRecords: [
+    "Listed as web pages in Zotero",
+    "В Zotero указаны как веб-страницы",
+  ],
+  incompleteRecords: [
+    "Missing publication details",
+    "Не хватает данных о публикации",
+  ],
   localProfile: [
     "Personal copy · local file paths",
     "Для себя · пути к файлам на ПК",
@@ -147,7 +175,7 @@ const messages = {
     "Check sources before sharing",
     "Проверить источники перед отправкой",
   ],
-  delivery: ["Share", "Передача"],
+  delivery: ["For publication", "Для публикации"],
   local: ["Local files", "Локальные файлы"],
   editing: ["Live Zotero citations", "Живые ссылки Zotero"],
   missingSource: [

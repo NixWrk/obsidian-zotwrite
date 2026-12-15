@@ -18,6 +18,7 @@ export type CslRecord = {
   editor?: Creator[];
   translator?: Creator[];
   "container-author"?: Creator[];
+  "collection-editor"?: Creator[];
 };
 export type Item = {
   key: string;
@@ -105,9 +106,18 @@ export function esc(s: string) {
 }
 
 export function versionLabels(item: Item) {
-  const raw = item.files.map((f) =>
-    [f.kind.toUpperCase(), f.lang].filter(Boolean).join(" "),
-  );
+  const raw = item.files.map((f) => {
+    const label = [f.kind.toUpperCase(), f.lang].filter(Boolean).join(" ");
+    if (f.kind !== "html") return label;
+    const source = f.path
+      .split(/[\\/]/)
+      .pop()
+      ?.match(/\[SRC ([A-Z0-9]{8})\]/i)?.[1];
+    return source &&
+      item.files.some((p) => p.kind === "pdf" && p.key === source.toUpperCase())
+      ? label + " · PDF"
+      : label;
+  });
   return raw.map((s, i) =>
     raw.indexOf(s) === raw.lastIndexOf(s)
       ? s

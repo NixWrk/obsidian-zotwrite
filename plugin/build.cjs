@@ -39,6 +39,7 @@ for (const [name, entry] of Object.entries({
 }
 for (const name of [
   "default.csl",
+  "publication.csl",
   "reference.docx",
   "ru.xml",
   ...(pandoc ? ["live.lua"] : []),

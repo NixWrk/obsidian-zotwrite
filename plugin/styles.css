@@ -90,9 +90,7 @@
 .zs-math {
   overflow-wrap: normal;
 }
-body > button.zs-drag {
-  position: fixed;
-  z-index: 9999;
+.zs-reader .zs-heading > button.zs-drag {
   cursor: grab;
   color: var(--text-on-accent);
   background: var(--interactive-accent);
@@ -313,6 +311,16 @@ body > button.zs-drag {
 }
 .zs-settings {
   container-type: inline-size;
+}
+.zs-settings .zs-keep-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  cursor: pointer;
+}
+.zs-settings .setting-item[hidden] {
+  display: none;
 }
 .zs-settings .zs-tabs {
   margin-bottom: 16px;
@@ -574,7 +582,7 @@ body > button.zs-drag {
 }
 .zs-sr {
   position: absolute;
-  clip-path: inset(50%);
+  opacity: 0;
   width: 1px;
   height: 1px;
   overflow: hidden;
@@ -657,6 +665,7 @@ body > button.zs-drag {
   min-width: min(100%, 190px);
 }
 .zs-reader .zs-heading > button {
+  min-width: 17ch;
   font-size: var(--font-ui-small);
 }
 .zs-reader .zs-toolbar {
@@ -859,7 +868,6 @@ body > button.zs-drag {
   color: var(--text-accent);
 }
 .zs-year {
-  color: var(--text-normal);
   color: color-mix(
     in srgb,
     var(--color-green, var(--text-normal)) 60%,

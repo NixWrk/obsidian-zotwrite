@@ -7,6 +7,8 @@ export function wordInput(
   markdown: string,
   items: Map<string, Item>,
   profile: Profile,
+  keepLinks = false,
+  publicationPunctuation = profile === "delivery",
 ) {
   const cites = parse(markdown),
     keys = [...new Set(cites.flatMap((c) => c.keys))];
@@ -30,6 +32,35 @@ export function wordInput(
     text = text.slice(0, c.from) + value + text.slice(c.to);
   }
   text = text.replace(/^---\r?\n[\s\S]*?\n(?:---|\.\.\.)(?:\r?\n|$)/, "");
+  if (profile !== "local" && !keepLinks) {
+    // Drop generated reader controls, preserving internal reference numbers inside quotations.
+    text = text.replace(
+      /^(?:[ \t]*)(\x60{3,}|~{3,})[^\n]*\n[\s\S]*?^\s*\1\s*$|\x60+[^\n\x60]*\x60+|([ \t]*·[ \t]*|[ \t]+(?=\[(?:лист|page) \d+\]))?\[([^\]\n]*)\]\(obsidian:\/\/(?:zotwrite|science|zotlit)-fragment\?[^)\s]+\)/gm,
+      (full, _fence, separator, label: string | undefined) => {
+        if (label === undefined) return full;
+        return /^(?:PDF|HTML|(?:лист|page) \d+)(?:\s|$)/i.test(label)
+          ? ""
+          : (separator || "") + label;
+      },
+    );
+    const citationOffsets = new Set(parse(text).map((c) => c.from));
+    // Keep the citation with the quoted paragraph, including a numbered equation.
+    text = text.replace(
+      /^(> [^\r\n]+)\r?\n\r?\n(\[@[^\]\r\n]+\])(?=[ \t]*\r?$)/gm,
+      (full, line: string, citation: string, offset: number) => {
+        if (!citationOffsets.has(offset + full.length - citation.length))
+          return full;
+        const quote = line.trimEnd();
+        if (
+          publicationPunctuation &&
+          quote.endsWith(".") &&
+          !quote.endsWith("..")
+        )
+          return quote.slice(0, -1) + " " + citation + ".";
+        return quote + " " + citation;
+      },
+    );
+  }
   // Pandoc splits trailing prose off display math. Keep a plain number in OMML.
   text = text.replace(
     /(^[ \t]*(?:>[ \t]?)+)?\$\$([\s\S]*?)\$\$/gm,

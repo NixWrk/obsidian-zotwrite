@@ -12,7 +12,7 @@ Read Zotero papers beside your draft. Select a passage to insert a quote with it
 
 Use Windows, Obsidian Desktop 1.15.1 or later and a local Zotero library. Open Zotero once and download the attachments you need. The standard release exports DOCX without a separate Pandoc installation.
 
-In **Settings → Community plugins → Browse**, search for **ZotWrite**. If it appears, select **Install** and then **Enable**.
+In **Settings → Community plugins → Browse**, search for [ZotWrite](https://community.obsidian.md/plugins/zotwrite). Select **Install** and then **Enable**.
 
 <details>
 <summary>Can’t find ZotWrite? Install the three release files manually</summary>
@@ -31,7 +31,9 @@ The status bar shows library and item counts when indexing finishes. The interfa
 
 1. Open a note in editing mode, put the cursor where you want the citation and click **Find article**.
 2. Expand a library and pick a collection. Search within it by author, title, journal, year or DOI. **Include subcollections** is on by default.
-3. Open **PDF** or **HTML**, select a passage and click **Insert quote** or drag the selection into your note. For a paraphrase, click **Insert citation** directly in the results.
+3. Open **PDF** or **HTML**, select a passage and click **Insert quote** in the reader header or drag the selection into your note. For a paraphrase, click **Insert citation** directly in the results.
+
+   In a narrow PDF pane, click **Read** to enlarge the page. Click the percentage to fit it again. **HTML RU · PDF** means the file name identifies an attached PDF as its source. It does not confirm the page of a quote.
 4. In Live Preview or Reading view, click the formatted citation or bibliography entry to reopen the paper. Follow the adjacent PDF or HTML link to return to the passage.
 
 Markdown keeps a Pandoc key such as `[@lane2025]`. ZotWrite adds a page locator when it can confirm the printed page number. [How translated passages are matched](#matching-translated-passages)
@@ -77,8 +79,12 @@ Each export creates a new file under `ZotWrite Exports`.
 | Word menu | Use |
 | --- | --- |
 | Edit · live Zotero citations | Produces Zotero citation and bibliography fields. In Word, run **Zotero → Refresh**. Use **Add/Edit Citation** to change a locator. Requires the Zotero Word add-in, library access and a matching style. |
-| Share · clickable links | Produces a formatted bibliography and internal hyperlinks. Links back into Obsidian require access to the same vault and library. |
+| For publication | Links citations to bibliography entries inside the DOCX. The built-in publication style separates volume, issue, pages or article number, and DOI. |
 | Personal copy · local file paths | Includes absolute paths on your computer. Keep this copy private. The viewer controls jumps to PDF pages and HTML anchors. |
+
+**Keep links to PDF and HTML in the text** applies to this export only. Leave it unchecked for submission. Checking it keeps ZotWrite links to the original passages and reveals the personal copy option. The source note is unchanged.
+
+Before export, expand the warnings to see records classified as web pages, missing citation keys or journal articles with incomplete details. Check those records in Zotero and refresh the catalog. ZotWrite uses the parent record type, even if you read an HTML attachment. Bibliographic fields have priority over recognized lines in Extra. Free-form notes are excluded. The selected CSL determines which fields appear. The built-in publication style adapts [Dmitriy Rybakov’s numeric GOST style](resources/default.csl) under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Live fields use the original style for compatibility with Zotero.
 
 For a journal, add the files to your vault and set note properties like these.
 

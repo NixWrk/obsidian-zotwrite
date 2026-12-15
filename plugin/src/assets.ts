@@ -3,6 +3,7 @@ import { inflateRawSync } from "node:zlib";
 // The optional local Pandoc build adds its worker, Lua filter and WASM.
 type Asset =
   | "default.csl"
+  | "publication.csl"
   | "reference.docx"
   | "ru.xml"
   | "live.lua"

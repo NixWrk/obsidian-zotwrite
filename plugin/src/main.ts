@@ -98,9 +98,14 @@ export default class ZotWrite extends Plugin {
     const active = this.app.workspace.getActiveViewOfType(MarkdownView);
     if (active) return active;
     if (this.last?.containerEl.isConnected) return this.last;
-    return this.app.workspace.getLeavesOfType("markdown")[0]?.view as
-      | MarkdownView
-      | undefined;
+    return this.markdownViews()[0];
+  }
+  markdownViews() {
+    // Background tabs can still be deferred when the catalog finishes loading.
+    return this.app.workspace
+      .getLeavesOfType("markdown")
+      .map((leaf) => leaf.view)
+      .filter((view): view is MarkdownView => view instanceof MarkdownView);
   }
   async resources() {
     const read = async (name: string) => {
@@ -299,9 +304,7 @@ export default class ZotWrite extends Plugin {
         if (
           (changed.get(file) ?? "") !== key ||
           (!changed.has(file) &&
-            w
-              .getLeavesOfType("markdown")
-              .some((l) => (l.view as MarkdownView).file === file))
+            this.markdownViews().some((view) => view.file === file))
         ) {
           changed.set(file, key);
           this.update();
@@ -326,10 +329,9 @@ export default class ZotWrite extends Plugin {
         if (!c || !evt.clipboardData || evt.defaultPrevented) return;
         if (evt.clipboardData.getData("application/x-zotwrite") !== c.token)
           return;
-        const dest = w
-          .getLeavesOfType("markdown")
-          .find((l) => (l.view as MarkdownView).editor === editor)
-          ?.view as MarkdownView;
+        const dest = this.markdownViews().find(
+          (view) => view.editor === editor,
+        );
         if (!dest) return;
         evt.preventDefault();
         this.insert(dest, c.clip.item, c.clip);
@@ -443,8 +445,7 @@ export default class ZotWrite extends Plugin {
   update() {
     this.memo = undefined;
     this.schedule();
-    for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
-      const view = leaf.view as MarkdownView;
+    for (const view of this.markdownViews()) {
       view.editor?.cm?.dispatch({});
       if (view.getMode() === "preview") view.previewMode?.rerender(true);
     }
@@ -614,8 +615,13 @@ export default class ZotWrite extends Plugin {
     const vault = this.app.vault.getName(),
       url = (mark: Mark) => link(vault, item.key, mark);
     const pdf = clip?.file.kind === "pdf";
+    const before = text.slice(0, from);
     const start =
-      clip && from && !text.slice(0, from).endsWith("\n\n") ? "\n\n" : "";
+      clip && before && !before.endsWith("\n\n")
+        ? before.endsWith("\n")
+          ? "\n"
+          : "\n\n"
+        : "";
     const body = clip
       ? pdf
         ? linkNumbers(clip.plain, vault, item.key, new Map())
@@ -642,9 +648,12 @@ export default class ZotWrite extends Plugin {
       );
     };
     const initial = make(body);
+    const following = text.slice(to) + suffix;
     const after =
-      clip && to < text.length && !text.slice(to).startsWith("\n\n")
-        ? "\n\n"
+      clip && !following.startsWith("\n\n")
+        ? following.startsWith("\n")
+          ? "\n"
+          : "\n\n"
         : "";
     const changes = [{ from, to, insert: initial + after }];
     if (suffix)
@@ -652,7 +661,7 @@ export default class ZotWrite extends Plugin {
     const cm = editor.cm;
     cm.dispatch({
       changes,
-      selection: { anchor: from + initial.length },
+      selection: { anchor: from + initial.length + (clip ? 1 : 0) },
       scrollIntoView: true,
     });
     editor.focus();
@@ -801,23 +810,22 @@ export default class ZotWrite extends Plugin {
     };
     void enrich().catch((e) => this.warn(e));
   }
-  async exportWord(profile: Profile) {
+  async exportWord(profile: Profile, keepLinks = false) {
     if (this.exportBusy) throw Error(t("exportBusy"));
     this.exportBusy = true;
     try {
-      await this.writeWord(profile);
+      await this.writeWord(profile, keepLinks);
     } finally {
       this.exportBusy = false;
     }
   }
-  private async writeWord(profile: Profile) {
+  private async writeWord(profile: Profile, keepLinks: boolean) {
     const view = this.note();
     if (!view?.file) throw Error(t("openNote"));
     const file = view.file,
       v = this.app.vault;
     let text = view.editor.getValue();
     if (parse(text).length) text += refsSuffix(text);
-    const input = wordInput(text, this.items, profile);
     const meta: Record<string, unknown> =
       this.app.metadataCache.getFileCache(file)?.frontmatter || {};
     const styleFile = meta.csl;
@@ -849,11 +857,16 @@ export default class ZotWrite extends Plugin {
       const doc = await parts("reference-doc", "");
       if (doc.length) template = Buffer.from(doc[0].bytes);
     }
-    const style = await this.styles.load(
+    const styleKey =
       typeof styleFile === "string" && styleFile
         ? styleFile
-        : this.settings.csl,
-    );
+        : this.settings.csl;
+    const publication =
+      profile === "delivery" && (!styleKey || styleKey === baseStyle);
+    const input = wordInput(text, this.items, profile, keepLinks, publication);
+    const style = publication
+      ? asset("publication.csl").toString("utf8")
+      : await this.styles.load(styleKey);
     const images: Record<string, Blob> = {};
     for (const match of Array.from(
       input.text.matchAll(

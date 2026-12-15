@@ -184,9 +184,12 @@ test("quote button uses the reader window and is removed on close", async () => 
     write: false,
   }).outputFiles[0].text;
   const main = new JSDOM();
-  const popout = new JSDOM("<section><article>Text</article></section>", {
-    pretendToBeVisual: true,
-  });
+  const popout = new JSDOM(
+    "<header><button>Cite</button></header><section><article>Text</article></section>",
+    {
+      pretendToBeVisual: true,
+    },
+  );
   const win = popout.window;
   const module = { exports: {} };
   const host = { ItemView: class {} };
@@ -200,32 +203,31 @@ test("quote button uses the reader window and is removed on close", async () => 
       return el;
     },
   });
-  const reader = new module.exports.Reader({}, {});
+  let inserted = 0;
+  const reader = new module.exports.Reader(
+    {},
+    { note: () => ({}), insert: () => inserted++ },
+  );
   const article = win.document.querySelector("article");
-  article.parentElement.getBoundingClientRect = () => ({
-    right: 480,
-    top: 80,
-    bottom: 600,
-  });
-  const line = { left: 60, top: 100, right: 240, bottom: 122 };
-  const release = reader.bind(article, () => ({
-    range: { getBoundingClientRect: () => line, getClientRects: () => [line] },
-  }));
+  const cite = win.document.querySelector("button");
+  const release = reader.bind(article, () => ({ range: {} }), cite);
   try {
     article.dispatchEvent(new win.Event("pointerup", { bubbles: true }));
     await new Promise((resolve) => win.requestAnimationFrame(resolve));
     const button = win.document.querySelector("button.zs-drag");
     assert.equal(button.ownerDocument, win.document);
-    assert.equal(button.style.left, "248px");
-    assert.equal(button.style.top, "111px");
-    line.right = 480;
+    assert.equal(button.parentElement.tagName, "HEADER");
+    assert.equal(cite.isConnected, false);
+    assert.equal(main.window.document.querySelector("button"), null);
+    article.parentElement.dispatchEvent(new win.Event("scroll"));
+    assert.equal(button.isConnected, true);
+    button.click();
+    assert.equal(inserted, 1);
+    assert.equal(win.document.querySelector("button"), cite);
     article.dispatchEvent(new win.Event("pointerup", { bubbles: true }));
     await new Promise((resolve) => win.requestAnimationFrame(resolve));
-    assert.equal(button.style.left, "60px");
-    assert.equal(button.style.top, "94px");
-    assert.equal(main.window.document.querySelector("button"), null);
     release();
-    assert.equal(win.document.querySelector("button"), null);
+    assert.equal(win.document.querySelector("button"), cite);
   } finally {
     win.close();
     main.window.close();

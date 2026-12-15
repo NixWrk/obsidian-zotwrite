@@ -115,3 +115,59 @@ test("unsupported TeX is preserved with a warning", async () => {
     /notARealCommand/,
   );
 });
+
+test("journal metadata, web access, DOI and publication text", async () => {
+  const paper = {
+    ...record,
+    csl: {
+      ...record.csl,
+      type: "article-journal",
+      "container-title": "Journal X",
+      volume: "3",
+      issue: "6",
+      page: "102-111",
+      DOI: "10.1234/abc",
+      URL: "https://journal.example/reader",
+      issued: { "date-parts": [[2025]] },
+    },
+  };
+  const site = {
+    ...record,
+    cite: "web",
+    csl: {
+      id: "web",
+      type: "webpage",
+      title: "Real site",
+      URL: "https://example.org",
+      accessed: { "date-parts": [[2025, 2, 7]] },
+    },
+  };
+  const style = fs.readFileSync("resources/publication.csl", "utf8");
+  const ref = "obsidian://zotwrite-fragment?item=BOOK&attachment=PDF&page=2";
+  const md =
+    "> Source \\[[7](" +
+    ref +
+    ")\\]\n\n[@sample, p. 103] · [HTML · перевод](" +
+    ref +
+    ") · [PDF · лист 2](" +
+    ref +
+    ") [лист 3](" +
+    ref +
+    ")\n\nSee [@web]. [web link](https://external.example/)\n\n" +
+    api.refsBlock();
+  const snapshot = api.wordInput(md, api.bind([paper, site]), "delivery");
+  const data = await api.compactDocx({ ...input, ...snapshot, style });
+  const files = unzipSync(new Uint8Array(data.bytes));
+  const xml = Buffer.from(files["word/document.xml"]).toString(),
+    rels = Buffer.from(files["word/_rels/document.xml.rels"]).toString();
+  assert.match(xml, /Journal X\. 2025\. Т\. 3\. № 6\. С\. 102.111\. DOI/);
+  assert.match(xml, /07\.02\.2025/);
+  assert.match(xml, /Source \[7\]/);
+  assert.match(xml, /w:anchor="zw_ref_/);
+  assert.match(rels, /https:\/\/doi\.org\/10\.1234\/abc/);
+  assert.match(rels, /https:\/\/external\.example/);
+  assert.doesNotMatch(
+    xml + rels,
+    /obsidian:|HTML ·|лист 3|journal\.example|@sample|file:\/\/|ZOTERO_ITEM/,
+  );
+});
