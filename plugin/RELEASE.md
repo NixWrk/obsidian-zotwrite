@@ -1,15 +1,15 @@
 ## English
 
-- Choose a journal profile for a note or the vault. Each profile includes a CSL style, language, Word template and checks.
-- Jump from the report to the citation and return to the original position.
-- Put the author in the sentence, omit repeated names, add context and cite separate page ranges.
-- Move citations and comments between the text, footnotes and endnotes. Export live Zotero fields in Word notes.
-- Use **#** for numbered figures, tables and equations. Preview the DOCX content before saving.
+- Read mapped translations beside the original. Select a paragraph to locate it in the verified PDF.
+- Review Zotero highlights, add local comments and insert figures, tables and citations into the manuscript.
+- Save searches, compare papers, explore citation links and reuse literature note templates.
+- Review journal settings, grouped source issues, equations, images, tables and both kinds of notes before saving a DOCX.
+- Opt in to a portable bibliography for experimental offline mobile citation. Desktop Zotero access stays read-only. Keep the bibliography and plugin data private.
 
 ## Русский
 
-- Выбирайте профиль журнала для статьи или хранилища. В профиль входят CSL, язык, шаблон DOCX и требования к источникам.
-- Переходите из отчёта к проблемной ссылке и возвращайтесь к месту работы.
-- Указывайте автора в предложении, скрывайте повторяющиеся фамилии, добавляйте пояснения и раздельные диапазоны страниц.
-- Переносите ссылки вместе с комментариями между текстом, подстрочными и концевыми сносками. Живые поля Zotero сохраняются в сносках Word.
-- Ставьте номера и перекрёстные ссылки кнопкой **#**. Проверяйте содержимое DOCX перед сохранением.
+- Сопоставляйте перевод с оригиналом и переходите от выбранного абзаца к проверенному PDF.
+- Просматривайте выделения Zotero, добавляйте локальные комментарии и вставляйте рисунки, таблицы и цитаты.
+- Сохраняйте подборки, сравнивайте работы, открывайте граф связей и используйте шаблон заметки о статье.
+- Перед сохранением DOCX проверьте настройки журнала, замечания по источникам, рисунки, формулы, таблицы и оба вида сносок.
+- Для экспериментального мобильного режима можно создать автономную библиографию. Zotero остаётся в режиме чтения. Храните библиографию и настройки плагина в приватном месте.

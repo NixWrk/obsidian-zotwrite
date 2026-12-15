@@ -41,6 +41,12 @@ Drag a title from the library into your note to cite a paper. In Live Preview, *
 
 [Configure CSL styles](plugin/README.md#settings-and-sync) · [Match translated passages to PDF pages](plugin/README.md#matching-translated-passages)
 
+## From reading to a draft
+
+Open **Research** in the library sidebar to save a search, compare papers or find highlights across your sources. In the reader, **Read side by side** links matching translated paragraphs. Click a paragraph, then **Show in PDF**. Use **Capture region** for a figure or **Figures and tables** for an embedded HTML table.
+
+On mobile, use a [portable bibliography](plugin/README.md#offline-bibliography) created on desktop. It supports offline search, citation insertion and reading view. Mobile support in 0.11.0 is experimental.
+
 ## Prepare a manuscript
 
 Choose a [journal profile](plugin/README.md#journal-profiles) to switch CSL, language, Word template and checks together. Use **Check sources** to jump to a passage, **#** to number figures, tables and equations, and **Word → Preview before saving** to review the exported text.
@@ -77,6 +83,8 @@ Copy and paste events in the reader use a temporary token that expires after thr
 Откройте заметку и нажмите **Найти статью**. Справа выберите коллекцию Zotero и откройте PDF или HTML. Выделите текст и нажмите **Вставить цитату** в заголовке статьи. Если пересказываете своими словами, нажмите **Вставить ссылку** в списке работ. Список литературы появится в конце заметки.
 
 Чтобы сослаться на работу, перетащите её название из библиотеки в заметку. В режиме живого просмотра нажмите **Shift** и щёлкните по ссылке, чтобы добавить вторую работу или указать страницу, рисунок или таблицу.
+
+В панели **Исследование** можно сохранять подборки и сравнивать статьи. В читалке нажмите **Читать рядом**, выберите абзац перевода и нажмите **Показать в PDF**. Кнопка **Выделить область** переносит рисунок в заметку. Для телефона подготовьте [автономную библиографию](plugin/README.ru.md#автономная-библиография).
 
 В [профиле журнала](plugin/README.ru.md#профили-журналов) выберите стиль, язык, шаблон Word и правила проверки. Кнопка **Проверить источники** переносит к проблемному месту. Кнопка **#** вставляет номера и перекрёстные ссылки. В меню **Word** можно включить предпросмотр перед сохранением.
 

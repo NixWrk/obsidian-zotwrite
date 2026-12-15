@@ -1,9 +1,36 @@
+import { Platform } from "obsidian";
 import { t } from "./i18n";
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { readFile, readdir, stat } from "node:fs/promises";
-import path from "node:path";
-import { homedir } from "node:os";
-import { createHash } from "node:crypto";
+const {
+  existsSync,
+  readFileSync,
+  statSync,
+  readFile,
+  readdir,
+  stat,
+  path,
+  homedir,
+  createHash,
+} = (() => {
+  if (!Platform.isDesktopApp) throw Error("Desktop API required");
+  const { existsSync, readFileSync, statSync } =
+    require("node:fs") as typeof import("node:fs");
+  const { readFile, readdir, stat } =
+    require("node:fs/promises") as typeof import("node:fs/promises");
+  const path = require("node:path") as typeof import("node:path");
+  const { homedir } = require("node:os") as typeof import("node:os");
+  const { createHash } = require("node:crypto") as typeof import("node:crypto");
+  return {
+    existsSync,
+    readFileSync,
+    statSync,
+    readFile,
+    readdir,
+    stat,
+    path,
+    homedir,
+    createHash,
+  };
+})();
 import { parse } from "ini";
 
 import type { Attachment, Item, Catalog, CslRecord } from "./model";
@@ -386,6 +413,9 @@ export type CatalogRows = [
   [number, string, string, string, number][],
   [number, number][],
   [number | null, string, number, number, string | null][],
+  [number, string][],
+  [number, string, string, string, string, string, string, string][],
+  [number, string][],
 ];
 export async function scan(
   query: (db: Buffer, sql: string[]) => Promise<CatalogRows>,
@@ -421,10 +451,13 @@ export async function scan(
         "select libraryID,type,groups.name,groupID from libraries left join groups using(libraryID) where type in ('user','group')",
         "select collectionID,collectionName,parentCollectionID,libraryID from collections where collectionID not in (select collectionID from deletedCollections)",
         "select itemID,key,libraryID,typeName from items join itemTypes using(itemTypeID) where typeName not in ('note','annotation','attachment') and itemID not in (select itemID from deletedItems) order by itemID",
-        "select itemID,fieldName,value from itemData join fieldsCombined using(fieldID) join itemDataValues using(valueID) where fieldName != 'abstractNote'",
+        "select itemID,fieldName,value from itemData join fieldsCombined using(fieldID) join itemDataValues using(valueID) ",
         "select itemID,creatorType,firstName,lastName,fieldMode from itemCreators join creators using(creatorID) join creatorTypes using(creatorTypeID) order by itemID,orderIndex",
         "select itemID,collectionID from collectionItems",
         "select parentItemID,key,libraryID,linkMode,path from itemAttachments join items using(itemID) where itemID not in (select itemID from deletedItems)",
+        "select itemID,name from itemTags join tags using(tagID)",
+        "select a.parentItemID, f.key, i.key, n.text, n.comment, n.color, n.pageLabel, n.position from itemAnnotations n join items i on n.itemID=i.itemID join itemAttachments a on n.parentItemID=a.itemID join items f on f.itemID=a.itemID where n.itemID not in (select itemID from deletedItems) and a.itemID not in (select itemID from deletedItems)",
+        "select itemID,object from itemRelations join relationPredicates using(predicateID) where predicate='dc:relation'",
       ]);
       if (rows[0][0]?.[0] !== "ok") throw Error("SQLite integrity");
       const account = Object.fromEntries(rows[1].map(([k, v]) => [k, v]));
@@ -500,6 +533,9 @@ export async function scan(
           id,
           uri,
           identity,
+          profileId: hash(p.dir).slice(0, 16),
+          libraryId: lid,
+          itemKey: k,
           library: labels.get(lid)!,
           folders: [],
           files: [],
@@ -517,8 +553,21 @@ export async function scan(
         const value = String(v).trim();
         if (!value) continue;
         if (Object.hasOwn(fields, f)) a.csl[fields[f]] = value;
+        if (f === "abstractNote") a.abstract = value;
         if (f === "citationKey") a.raw = value;
-        if (f === "extra") extras.set(id, value);
+        if (f === "extra") {
+          extras.set(id, value);
+          for (const row of value.split(/\r?\n/)) {
+            const refs = /^Cites:\s*(.+)$/i.exec(row)?.[1];
+            if (refs)
+              (a.cites ??= []).push(
+                ...refs
+                  .split(/[\s;,]+/)
+                  .map((x) => x.replace(/^@/, ""))
+                  .filter(Boolean),
+              );
+          }
+        }
         if (Object.hasOwn(dates, f)) {
           const date = dateParts(value);
           if (date) a.csl[dates[f]] = date;
@@ -583,6 +632,64 @@ export async function scan(
           lang: dest.match(/\[(RU|EN) HTML\]/i)?.[1]?.toUpperCase() || "",
         });
       }
+      for (const [id, tag] of rows[9] || []) {
+        const a = items.get(id);
+        if (a) (a.tags ??= []).push(tag);
+      }
+      for (const [
+        id,
+        attachment,
+        key,
+        body,
+        comment,
+        color,
+        label,
+        position,
+      ] of rows[10] || []) {
+        const a = items.get(id);
+        if (!a || (!body && !comment)) continue;
+        const f = a.files.find(
+          (x) => x.key === attachment + prefix.get(a.libraryId!),
+        );
+        if (!f) continue;
+        let page: number | undefined,
+          rects: number[][] = [];
+        try {
+          const pos = JSON.parse(position) as {
+            pageIndex: number;
+            rects?: unknown;
+          };
+          if (Array.isArray(pos.rects))
+            rects = pos.rects
+              .slice(0, 512)
+              .filter(
+                (r): r is number[] =>
+                  Array.isArray(r) &&
+                  r.length === 4 &&
+                  r.every(Number.isFinite),
+              );
+          if (Number.isSafeInteger(pos.pageIndex) && pos.pageIndex >= 0)
+            page = pos.pageIndex + 1;
+        } catch {
+          /* Keep the comment when coordinates aren't available. */
+        }
+        (a.annotations ??= []).push({
+          identity: a.identity,
+          id: a.identity + "." + key,
+          body: body || "",
+          comment: comment || "",
+          color: /^#[0-9a-f]{6}$/i.test(color) ? color : "#ffd400",
+          rects,
+          mark: { attachment: f.key, page, annotation: key },
+          locator: label || "",
+          imported: true,
+        });
+      }
+      for (const [id, target] of rows[11] || []) {
+        const a = items.get(id);
+        if (a && target)
+          (a.related ??= []).push(target.replace(/^https:/, "http:"));
+      }
       for (const a of items.values()) {
         const raw = /^[\p{L}\d_][\p{L}\d_.:-]*[\p{L}\d]$/u.test(a.raw)
           ? a.raw
@@ -593,6 +700,7 @@ export async function scan(
         a.csl.id = a.cite = key;
         a.search = [
           a.library,
+          ...(a.tags || []),
           ...a.folders.map((f) => folderNames.get(f)),
           a.csl["container-title"],
           key,

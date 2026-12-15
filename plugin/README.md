@@ -53,6 +53,24 @@ Hover over an icon to see its label or over the authors for the full list. A tit
 
 Use **Quick search in a dialog** from the command palette or assign shortcuts in **Settings → Hotkeys**. You can hide the editor toolbar and use the ribbon or command palette instead.
 
+## Research and reading
+
+Choose a collection and open **Research** in the sidebar. Filter by tag, year or journal, give the search a name and save it. Results follow catalog updates.
+
+- Select two or more papers and choose **Compare selected** to insert a Markdown table with a citation in each row. Open **Article details → Literature note** to insert a reusable template into the active note.
+- The **Citation graph** distinguishes related Zotero items, citations recorded as `Cites: @first, @second` in Extra and papers cited together in a group. For more than 32 connected papers, use the list of links.
+- Select text and choose **Highlight** to save a color and comment. Find passages by source, color or text in **Research**. Zotero annotations are read locally. Your changes stay in `data.json`.
+- Choose **Read side by side**. Click a mapped paragraph in either language, then **Show in PDF**. ZotWrite verifies the PDF checksum and distinguishes the PDF sheet from a confirmed printed page. Turn off **Sync by block** to scroll independently. Without a shared map the panes scroll independently.
+- Use **Capture region** in a PDF or **Figures and tables** in HTML. Check the caption and preview before inserting. Simple tables remain editable. Check the image preview for merged cells and math, or capture the corresponding PDF region. PNGs go into the vault attachment folder.
+
+## Offline bibliography
+
+On desktop open **Research → Offline bibliography**, select libraries and click **Update offline copy**. Sync `ZotWrite-library.json` in the vault root and your note to your phone. The file includes citation keys, record identifiers and publication metadata. It excludes attachment paths and personal comments. Keep it private if your reading list is sensitive.
+
+Expand a conflicting record to compare versions. The vault version wins by default. Cancel before applying to leave the file unchanged. Deselecting a library skips future updates and keeps its existing records. Rename the file to start a new copy.
+
+On mobile open a note and choose **Insert citation**. Reading view formats citations and the reference list using the built-in GOST style. Mobile support is experimental and tested with a simulated host. The attachment reader, automatic Zotero discovery and Word export require the desktop version.
+
 ## Settings and sync
 
 Click the sliders on the note toolbar. The button shows the current style when space permits.
@@ -103,6 +121,9 @@ Use **#** to create a named number or insert a reference. Place `{#fig:method}` 
 In **Word**, check **Preview before saving** and choose a document type. Review the text, references and notes before writing the DOCX. The preview shows formula text and image placeholders. Check pagination and template layout in Word. Both builds use the built-in DOCX writer for advanced citation syntax, notes and numbering.
 
 ## Word export
+
+Expand the style details before exporting to check the source of each setting and the CSL identifier. Zotero Refresh can change abbreviations and punctuation if the installed style differs. Duplicate a profile for another journal or clear note overrides. Preview includes figures, tables, equations, footnotes (F) and endnotes (E). Word determines page breaks.
+
 
 Each export creates a new file under `ZotWrite Exports`.
 
@@ -163,9 +184,9 @@ Existing `obsidian://science-fragment` links still open. New links use `obsidian
 ## Limitations and privacy
 
 - See [access and privacy](../README.md#local-data-and-privacy) for the read-only access to Zotero files outside the vault and the user-triggered clipboard events.
-- Desktop Windows only. Registered Zotero profiles are detected locally. Keep `data.json` private. It contains key history and the primary profile path.
+- Desktop library discovery supports registered Windows profiles. Keep `data.json` private. It contains key history and the primary profile path.
 - The HTML reader disables scripts, external images and site styles. It supports embedded images, tables and TeX formulas. There is no OCR. PDF search requires a text layer and direct selections are limited to one page.
-- Mobile, external bibliography-only workflows and Zotero annotation import are outside this release. Avoid enabling multiple handlers for legacy ZotLit links in the same vault.
+- The offline mode accepts ZotWrite’s own library format. Avoid enabling multiple handlers for legacy ZotLit links in the same vault.
 
 ## Development
 

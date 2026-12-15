@@ -25,7 +25,12 @@ function build(entry, outfile, platform = "node", footer = "") {
     target: "es2022",
     platform,
     format: platform === "node" ? "cjs" : "iife",
-    external,
+    external:
+      entry === "test/api.ts"
+        ? external.filter((x) => x !== "obsidian")
+        : external,
+    alias:
+      entry === "test/api.ts" ? { obsidian: "./test/desktop.cjs" } : undefined,
     legalComments: "eof",
     minify: true,
   });
@@ -124,7 +129,7 @@ const licenses = ["LICENSE", "NOTICES.md"]
   .join("\n");
 fs.writeFileSync("dist/ThirdParty.txt", licenses);
 build(
-  "src/main.ts",
+  "src/entry.cjs",
   out + "/main.js",
   "node",
   "function scienceAssets(){return " +

@@ -192,7 +192,7 @@ test("quote button uses the reader window and is removed on close", async () => 
   );
   const win = popout.window;
   const module = { exports: {} };
-  const host = { ItemView: class {} };
+  const host = { Platform: { isDesktopApp: true }, ItemView: class {} };
   vm.runInNewContext(code, {
     module,
     require: (key) => (key === "obsidian" ? host : require(key)),

@@ -12,7 +12,7 @@ const pdfjs = () => import("pdfjs-dist/legacy/build/pdf.mjs");
 function loadPlugin() {
   const original = Module._load;
   const host = new Proxy(
-    { loadPdfJs: pdfjs },
+    { Platform: { isDesktopApp: true }, loadPdfJs: pdfjs },
     { get: (target, key) => target[key] || class {} },
   );
   try {
@@ -114,3 +114,31 @@ if (process.env.ZOTWRITE_FIXTURE)
       if (id === "b-13") assert.equal(urls[3].get("page"), "3");
     }
   });
+
+test("clean installation and settings from 0.8.2 and 0.9.0 retain templates, keys and note links", () => {
+  const Plugin = loadPlugin();
+  for (const old of [
+    null,
+    {
+      toolbar: false,
+      openOnStart: false,
+      csl: "local.csl",
+      template: "reference.docx",
+      before: "a",
+      after: "b",
+      history: { abc: ["old"] },
+      primary: "primary",
+    },
+    { toolbar: true, history: { abc: ["new", "old"] }, primary: "second" },
+  ]) {
+    const plugin = new Plugin();
+    plugin.restoreSettings(old);
+    for (const [k, v] of Object.entries(old || {}))
+      assert.deepEqual(plugin.settings[k], v);
+    for (const k of ["marks", "searches", "journals", "portableLibraries"])
+      assert.deepEqual(plugin.settings[k], []);
+    const a = { cite: "current", identity: "abc", aliases: [] };
+    api.preserveKeys([a], plugin.settings.history);
+    if (old) assert.equal(api.bind([a]).get("old"), a);
+  }
+});

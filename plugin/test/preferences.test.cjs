@@ -19,7 +19,10 @@ test("vault defaults group related controls and refresh the visible counts", asy
   const module = { exports: {} };
   vm.runInNewContext(code, {
     module,
-    require: (key) => (key === "obsidian" ? { Modal: class {} } : require(key)),
+    require: (key) =>
+      key === "obsidian"
+        ? { Platform: { isDesktopApp: true }, Modal: class {} }
+        : require(key),
   });
   const { globalDefinitions, setLanguage } = module.exports;
   for (const locale of ["ru", "en"]) {

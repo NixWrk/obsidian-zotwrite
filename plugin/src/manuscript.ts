@@ -238,6 +238,7 @@ export type Issue = {
   from: number;
   to: number;
   detail: string;
+  record?: string;
 };
 export function audit(
   text: string,
@@ -247,9 +248,15 @@ export function audit(
   const issues: Issue[] = [],
     groups = parse(text);
   for (const c of groups) {
-    const add = (group: Issue["group"], detail: string) =>
-      issues.push({ group, from: c.from, to: c.to, detail });
     for (const entry of c.entries) {
+      const add = (group: Issue["group"], detail: string) =>
+        issues.push({
+          group,
+          from: c.from,
+          to: c.to,
+          detail,
+          record: entry.key,
+        });
       const key = entry.key,
         item = items.get(key);
       if (!item) {
@@ -303,7 +310,16 @@ export function audit(
         !(entry.kind === "page" && entry.value) &&
         (journal.pages || fragment)
       )
-        add("unconfirmed", title);
+        add(
+          "unconfirmed",
+          t(
+            fragment && /^\s*·?\s*\[HTML/.test(text.slice(c.to, c.to + 40))
+              ? "unmapped11"
+              : "noLocator11",
+          ) +
+            " · " +
+            title,
+        );
     }
   }
   const notes = footnotes(text);

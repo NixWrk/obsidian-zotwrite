@@ -14,7 +14,8 @@ import {
 } from "obsidian";
 import { showPanel } from "@codemirror/view";
 import type ZotWrite from "./main";
-import { baseStyle, baseLabel } from "./styles";
+import { styleInfo, localStyleId } from "./dependent";
+import { baseStyle, baseLabel, styleName } from "./styles";
 import { audit, defaults, type Journal } from "./manuscript";
 import { insertObject } from "./review";
 import type { Profile } from "./word";
@@ -187,6 +188,67 @@ class WordExport extends Modal {
     root.createDiv({ cls: "zs-note-name", text: view.file.basename });
     const journal = p.journal(view.file);
     const report = audit(view.editor.getValue(), p.items, journal);
+    const meta: Record<string, unknown> =
+      this.app.metadataCache.getFileCache(view.file)?.frontmatter || {};
+    const info = root.createEl("details", { cls: "zs-word-help" });
+    info.createEl("summary", { text: t("wordStyle") });
+    const origin = (override: boolean) =>
+      t(
+        override ? "fromNote11" : journal.id ? "fromJournal11" : "fromGlobal11",
+      );
+    for (const [label, value, source] of [
+      [
+        t("style"),
+        journal.csl || baseLabel(),
+        origin(typeof meta.csl === "string" && !!meta.csl),
+      ],
+      [
+        t("journalLang"),
+        journal.lang,
+        origin(["ru", "ru-RU", "en", "en-US"].includes(String(meta.lang))),
+      ],
+      [
+        t("template"),
+        journal.template || t("defaultChoice"),
+        origin(typeof meta["reference-doc"] === "string"),
+      ],
+    ])
+      info.createDiv({ text: label + " · " + value + " — " + source });
+    if (
+      journal.template &&
+      !this.app.metadataCache.getFirstLinkpathDest(
+        journal.template.replace(/^\[\[|\]\]$/g, ""),
+        view.file.path,
+      )
+    )
+      root.createDiv({
+        cls: "zs-missing",
+        text: t("missingDocx") + journal.template,
+      });
+    const warning = root.createDiv("zs-meta");
+    void p.styles
+      .load(journal.csl)
+      .then(async (xml) => {
+        const id = styleInfo(xml)?.id,
+          installed = id && p.styles.local.get(localStyleId(id));
+        const same =
+          installed &&
+          (await p.styles.load(localStyleId(id))).trim() === xml.trim();
+        info.createDiv({
+          text: [
+            styleName(xml),
+            id,
+            installed ? t("installed11") : t("missingStyle11"),
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        });
+        if (!same)
+          warning.setText(
+            "Zotero · " + t(installed ? "refreshDiff" : "missingStyle11"),
+          );
+      })
+      .catch(() => warning.setText(t("styleError") + journal.csl));
     const summary = new Setting(root)
       .setName(journal.name || t("journalMenu"))
       .setDesc(
@@ -521,6 +583,26 @@ function journalRow(
   );
   row.addButton((b) =>
     b
+      .setIcon("copy")
+      .setTooltip(t("clone11"))
+      .onClick(() => {
+        const current = p.settings.journals.find(
+          (j) =>
+            j.id === (select.getValue() || (file ? p.settings.journal : "")),
+        );
+        new JournalEditor(p, change, {
+          ...(current || {
+            ...defaults(),
+            csl: p.settings.csl || baseStyle,
+            template: p.settings.template,
+          }),
+          name: (current?.name || baseLabel()) + " (2)",
+          id: crypto.randomUUID(),
+        }).open();
+      }),
+  );
+  row.addButton((b) =>
+    b
       .setIcon("pencil")
       .setTooltip(t("journalEdit"))
       .onClick(() => {
@@ -722,6 +804,40 @@ export class Preferences extends Modal {
       },
       selected,
     );
+    const overridden = [
+      "zotwrite-journal",
+      "csl",
+      "reference-doc",
+      "lang",
+    ].filter((k) => typeof meta[k] === "string");
+    if (overridden.length)
+      new Setting(root).addButton((b) =>
+        b.setButtonText(t("reset11")).onClick(() => {
+          const m = new Modal(p.app);
+          m.setTitle(t("resetHint11"));
+          m.contentEl.createEl("p", { text: overridden.join(", ") });
+          m.contentEl.createEl("button", { text: t("applyEdit") }).onclick =
+            async () => {
+              try {
+                const note = p.note();
+                if (note?.file === file) await note.save();
+                await this.app.fileManager.processFrontMatter(
+                  file,
+                  (fm: Record<string, unknown>) => {
+                    for (const k of overridden)
+                      if (fm[k] === meta[k]) delete fm[k];
+                  },
+                );
+                m.close();
+                this.close();
+                p.update();
+              } catch (e) {
+                p.warn(e);
+              }
+            };
+          m.open();
+        }),
+      );
     const active = p.settings.journals.find(
       (j) =>
         j.id === ((selected ?? meta["zotwrite-journal"]) || p.settings.journal),

@@ -73,6 +73,20 @@ export class LibraryView extends ItemView {
         refresh.disabled = false;
       }
     };
+    const research = bar.createEl("button", {
+      cls: "clickable-icon",
+      attr: { title: t("desk"), "aria-label": t("desk") },
+    });
+    setIcon(research, "notebook-tabs");
+    research.onclick = () =>
+      this.plugin.desk({
+        ...this.filter,
+        q: this.search.value,
+        name: "",
+        year: "",
+        tag: "",
+        journal: "",
+      });
     this.scopeLabel = root.createEl("button", {
       cls: "zs-scope",
       attr: { "aria-expanded": "true" },
@@ -358,6 +372,12 @@ export class LibraryView extends ItemView {
               .open(item, { attachment: f.key })
               .catch((e) => this.plugin.warn(e));
         }
+        const card = controls.createEl("button", {
+          cls: "clickable-icon",
+          attr: { title: t("card11"), "aria-label": t("card11") },
+        });
+        setIcon(card, "info");
+        card.onclick = () => this.plugin.articleCard(item);
         controls.createEl("button", {
           cls: "zs-cite-button",
           text: t("insert"),

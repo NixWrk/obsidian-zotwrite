@@ -11,7 +11,18 @@ self.onmessage = async ({
     const SQL = await engine;
     const db = new SQL.Database(data.db);
     try {
-      const rows = data.sql.map((s: string) => db.exec(s)[0]?.values || []);
+      const rows = data.sql.map((s: string) => {
+        try {
+          return db.exec(s)[0]?.values || [];
+        } catch (e) {
+          if (
+            /no such (?:table|column)/i.test(String(e)) &&
+            /from (?:itemAnnotations|itemRelations|itemTags) /i.test(s)
+          )
+            return [];
+          throw e;
+        }
+      });
       self.postMessage({ rows });
     } finally {
       db.close();

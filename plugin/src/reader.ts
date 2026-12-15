@@ -1,3 +1,6 @@
+import { Platform } from "obsidian";
+import { paint, region, alongside, htmlMaterial } from "./material";
+import { saveClip, highlights } from "./desk";
 import { cslTitle, workInfo } from "./work";
 import { t } from "./i18n";
 import {
@@ -7,7 +10,11 @@ import {
   Notice,
 } from "obsidian";
 import { readHtml } from "./catalog";
-import { createHash } from "node:crypto";
+const { createHash } = (() => {
+  if (!Platform.isDesktopApp) throw Error("Desktop API required");
+  const { createHash } = require("node:crypto") as typeof import("node:crypto");
+  return { createHash };
+})();
 import { type Item, type Clip, type Mark, versionLabels, clean } from "./model";
 import { renderHtml, serialize, offsets, highlight, linkNumbers } from "./html";
 import {
@@ -30,6 +37,7 @@ export class Reader extends ItemView {
   state: ReaderState = {};
   seq = 0;
   dispose?: () => void;
+  paintMarks?: () => void;
   constructor(
     leaf: WorkspaceLeaf,
     public plugin: ZotWrite,
@@ -116,7 +124,8 @@ export class Reader extends ItemView {
     }
     if (item.files.length === 1) tabs.remove();
     const controls = bar.createDiv("zs-controls"),
-      scroller = root.createDiv("zs-scroll");
+      holder = root.createDiv("zs-reading-panes"),
+      scroller = holder.createDiv("zs-scroll");
     const article = scroller.createDiv(
       file.kind === "html" ? "zs-article" : "zs-paper",
     );
@@ -127,6 +136,11 @@ export class Reader extends ItemView {
       mark: Mark = { attachment: file.key },
       refs = new Map<string, Mark>(),
       draw = async () => {};
+    this.paintMarks = () => paint(this.plugin, item, article, mark);
+    cleanups.push(() => {
+      this.paintMarks = undefined;
+      scroller.onscroll = null;
+    });
     const button = (name: string, label: string, run: () => void) => {
       const b = controls.createEl("button", {
         text: name,
@@ -150,7 +164,15 @@ export class Reader extends ItemView {
         draw = async () => {
           article.style.fontSize = zoom + "em";
         };
-        if (
+        if (state.object !== undefined) {
+          const el =
+            state.digest === mark.digest &&
+            article.querySelectorAll("img,table")[Number(state.object)];
+          if (el) {
+            el.classList.add("zs-hit");
+            el.scrollIntoView({ block: "center" });
+          } else new Notice(t("noHighlight"));
+        } else if (
           state.selection &&
           state.digest === mark.digest &&
           state.layout === "1" &&
@@ -177,7 +199,7 @@ export class Reader extends ItemView {
           } else new Notice(t("missingLink"));
         } else if (state.selection) new Notice(t("noHighlight"));
       } else {
-        const { pdf, js } = await openPdf(file, state.pdfHash);
+        const { pdf, js, digest } = await openPdf(file, state.pdfHash);
         if (token !== this.seq) {
           await pdf.destroy();
           return;
@@ -250,11 +272,16 @@ export class Reader extends ItemView {
           prev.disabled = n === 1;
           next.disabled = n === pdf.numPages;
           pageNo.value = String(n);
-          count.setText("/ " + pdf.numPages);
+          const printed = regions.find((r) => r.page === n)?.printed;
+          count.setText(
+            "/ " +
+              pdf.numPages +
+              (printed ? " · " + t("paperPage") + " " + printed : ""),
+          );
           count.title = t("pdfHint");
           article.empty();
           scroller.scrollTop = 0;
-          mark = { attachment: file.key, page: n };
+          mark = { attachment: file.key, page: n, pdfHash: digest };
           article.style.width = viewport.width + "px";
           article.style.height = viewport.height + "px";
           article.style.setProperty("--scale-factor", String(scale));
@@ -310,6 +337,42 @@ export class Reader extends ItemView {
             }
             if (!highlight(layer, sel)) new Notice(t("noSelection"));
           }
+          if (Number(state.page) === n && state.area) {
+            const region = state.area.split(",").map(Number);
+            const [x, y, w, h] = region;
+            if (
+              region.length === 4 &&
+              region.every((v) => Number.isFinite(v) && v >= 0 && v <= 1) &&
+              x + w <= 1.00001 &&
+              y + h <= 1.00001 &&
+              w * h > 0
+            ) {
+              const box = article.createDiv("zs-pdf-region");
+              Object.assign(box.style, {
+                left: x * 100 + "%",
+                top: y * 100 + "%",
+                width: w * 100 + "%",
+                height: h * 100 + "%",
+              });
+              box.scrollIntoView({ block: "center" });
+            }
+          }
+          this.paintMarks = () =>
+            paint(
+              this.plugin,
+              this.plugin.catalog?.items.find(
+                (i) => i.identity === item.identity,
+              ) || item,
+              article,
+              mark,
+              viewport,
+              state.annotation,
+            );
+          this.paintMarks();
+          if (state.annotation && Number(state.page) === n)
+            article
+              .querySelector(".zs-pdf-annotation.zs-current-block")
+              ?.scrollIntoView({ block: "center" });
         };
         await draw();
       }
@@ -371,6 +434,42 @@ export class Reader extends ItemView {
         };
       };
       cleanups.push(this.bind(article, capture, cite));
+      if (file.kind === "html") this.paintMarks();
+      button(t("card11"), t("card11"), () => this.plugin.articleCard(item));
+      button(t("marks11"), t("marks11"), () => highlights(this.plugin, item));
+      const annot = button(t("annotate11"), t("annotate11"), () => {
+        const clip = capture();
+        if (!clip) return void new Notice(t("missing11"));
+        void saveClip(this.plugin, clip).catch((e) => this.plugin.warn(e));
+      });
+      annot.onmousedown = (e) => e.preventDefault();
+      if (file.kind === "pdf")
+        button(t("area11"), t("area11"), () =>
+          region(this.plugin, item, mark, article),
+        );
+      else {
+        const materials = t("materialLabel");
+        if (article.querySelector("table,img"))
+          button(materials, materials, () =>
+            htmlMaterial(this.plugin, item, mark, article),
+          );
+        if (item.files.some((a) => a.kind === "html" && a.key !== file.key)) {
+          const pair = button(
+            t("compare11"),
+            t("compare11"),
+            () =>
+              void alongside(
+                this.plugin,
+                item,
+                file,
+                sourceMap,
+                scroller,
+                article,
+                pair,
+              ).catch((e) => this.plugin.warn(e)),
+          );
+        }
+      }
     } catch (e) {
       if (token === this.seq) {
         article.setText(t("readError") + String(e));

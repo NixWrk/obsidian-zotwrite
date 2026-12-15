@@ -1,8 +1,13 @@
+import { Platform } from "obsidian";
 import { t } from "./i18n";
 import { formatGroup } from "./locator";
 import { parse } from "./citations";
 import type { Item } from "./model";
-import { pathToFileURL } from "node:url";
+const { pathToFileURL } = (() => {
+  if (!Platform.isDesktopApp) throw Error("Desktop API required");
+  const { pathToFileURL } = require("node:url") as typeof import("node:url");
+  return { pathToFileURL };
+})();
 export type Profile = "delivery" | "local" | "editing";
 export function wordInput(
   markdown: string,

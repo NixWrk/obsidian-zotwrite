@@ -1,0 +1,1 @@
+exports.Platform = { isDesktopApp: true };

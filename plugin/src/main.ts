@@ -51,6 +51,9 @@ import { Sources, PANEL, Picker, Options, live, Suggest } from "./ui";
 import { Styles, baseStyle } from "./styles";
 import { Actions, Preferences } from "./actions";
 import { readMap, resolveMap } from "./source-map";
+import { articleCard, desk, highlights, syncPortable } from "./desk";
+import { type Search } from "./research";
+import { type Highlight } from "./model";
 import { IndexCache, inspectPdf } from "./pdf";
 import { wordInput, type Profile } from "./word";
 import { joinDocx } from "./join";
@@ -59,6 +62,10 @@ import { readZip } from "./vendor/system/zip";
 export default class ZotWrite extends Plugin {
   settings = {
     toolbar: true,
+    marks: [] as Highlight[],
+    searches: [] as Search[],
+    portableLibraries: [] as string[],
+    noteTemplate: "",
     journal: "",
     journals: [] as Journal[],
     openOnStart: false,
@@ -196,12 +203,27 @@ export default class ZotWrite extends Plugin {
     this.memo = { key, value };
     return value;
   }
+  restoreSettings(data: unknown) {
+    if (!data || typeof data !== "object" || Array.isArray(data)) return;
+    for (const key of Object.keys(
+      this.settings,
+    ) as (keyof typeof this.settings)[]) {
+      const value: unknown = Object.getOwnPropertyDescriptor(data, key)?.value;
+      const current = this.settings[key];
+      if (
+        value !== null &&
+        typeof value === typeof current &&
+        Array.isArray(value) === Array.isArray(current)
+      )
+        Object.assign(this.settings, { [key]: value });
+    }
+  }
   async onload() {
     setLanguage(getLanguage());
     const { workspace: w, vault } = this.app;
     if (!(vault.adapter instanceof FileSystemAdapter))
       throw Error(t("localVault"));
-    Object.assign(this.settings, (await this.loadData()) || {});
+    this.restoreSettings(await this.loadData());
     this.styles = new Styles(this.app);
     await this.styles.discover();
     await this.resources();
@@ -217,6 +239,31 @@ export default class ZotWrite extends Plugin {
         })
         .catch((e) => this.warn(e));
     };
+    this.addCommand({
+      id: "research",
+      name: t("desk"),
+      callback: () =>
+        this.desk({
+          name: "",
+          q: "",
+          tag: "",
+          year: "",
+          journal: "",
+          library: "",
+          path: "",
+          direct: false,
+        }),
+    });
+    this.addCommand({
+      id: "highlights",
+      name: t("allMarks11"),
+      callback: () => highlights(this),
+    });
+    this.addCommand({
+      id: "offline-library",
+      name: t("snapshot11"),
+      callback: () => syncPortable(this),
+    });
     const quickFind = () => {
       if (this.catalog) new Picker(this).open();
       else {
@@ -500,6 +547,17 @@ export default class ZotWrite extends Plugin {
     });
     this.registerInterval(window.setInterval(() => void this.refresh(), 60000));
   }
+  articleCard(item: Item) {
+    articleCard(this, item);
+  }
+  desk(s: Search) {
+    desk(this, s);
+  }
+  researchViews = new Set<() => void>();
+  refreshMarks() {
+    for (const l of this.app.workspace.getLeavesOfType(READER))
+      if (l.view instanceof Reader) l.view.paintMarks?.();
+  }
   refreshLibrary() {
     for (const leaf of this.app.workspace.getLeavesOfType(LIBRARY))
       if (leaf.view instanceof LibraryView) leaf.view.refresh();
@@ -560,6 +618,8 @@ export default class ZotWrite extends Plugin {
       this.settings.history = preserveKeys(data.items, this.settings.history);
       this.items = bind(data.items);
       this.catalog = data;
+      for (const refresh of this.researchViews) refresh();
+      this.refreshMarks();
       this.refreshLibrary();
       if (data.primary) this.settings.primary = data.primary;
       this.statusEl.setText(

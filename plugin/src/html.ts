@@ -1,7 +1,12 @@
+import { Platform } from "obsidian";
 import { parseArticle, articleNode, displayTag } from "./article-dom";
 import { readMap } from "./source-map";
 import katex from "katex";
-import { gunzipSync } from "node:zlib";
+const { gunzipSync } = (() => {
+  if (!Platform.isDesktopApp) throw Error("Desktop API required");
+  const { gunzipSync } = require("node:zlib") as typeof import("node:zlib");
+  return { gunzipSync };
+})();
 import { esc, link, fold, type Mark } from "./model";
 export function formula(src: string) {
   const s = src.trim();

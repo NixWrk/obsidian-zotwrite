@@ -20,7 +20,27 @@ export type CslRecord = {
   "container-author"?: Creator[];
   "collection-editor"?: Creator[];
 };
+export type Highlight = {
+  id: string;
+  identity: string;
+  body: string;
+  comment: string;
+  color: string;
+  mark: Mark;
+  locator?: string;
+  imported?: boolean;
+  original?: string;
+  rects?: number[][];
+};
 export type Item = {
+  abstract?: string;
+  profileId?: string;
+  libraryId?: number;
+  itemKey?: string;
+  tags?: string[];
+  annotations?: Highlight[];
+  related?: string[];
+  cites?: string[];
   key: string;
   library: string;
   folders: string[];
@@ -55,6 +75,9 @@ export type Mark = {
   mapFile?: string;
   partner?: string;
   pdfHash?: string;
+  area?: string;
+  annotation?: string;
+  object?: string;
 };
 export type Clip = {
   item: Item;

@@ -23,12 +23,16 @@ export function parse(text: string) {
   const body = visible(text);
   const found: Citation[] = [];
   for (const m of body.matchAll(
-    /\[[^[\]\n]*@[^[\]\n]*\]|(?<![\p{L}\d_@/\\:.+-])@([\p{L}\d_][\p{L}\d_:.+-]*)(?:[ \t]+\[([^[\]\n]+)\])?/gu,
+    /\[[^[\]\n]*@[^[\]\n]*\]|@([\p{L}\d_][\p{L}\d_:.+-]*)(?:[ \t]+\[([^[\]\n]+)\])?/gu,
   )) {
     const start = m.index;
     let raw = text.slice(start, start + m[0].length);
     if (
       raw !== m[0] ||
+      (m[1] &&
+        /[\p{L}\d_@/\\:.+-]$/u.test(
+          body.slice(Math.max(0, start - 2), start),
+        )) ||
       body[start - 1] === "[" ||
       body[start + raw.length] === "(" ||
       body[start + raw.length] === "]"

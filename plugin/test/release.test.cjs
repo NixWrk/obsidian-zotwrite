@@ -41,7 +41,7 @@ test("the repository root exposes a valid ZotWrite manifest for installers", () 
   const manifest = require("../../manifest.json");
   assert.equal(manifest.id, "zotwrite");
   assert.equal(manifest.name, "ZotWrite");
-  assert.equal(manifest.isDesktopOnly, true);
+  assert.equal(manifest.isDesktopOnly, false);
   assert.ok(manifest.author && manifest.description);
   assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
   assert.equal(manifest.version, require("../../package.json").version);

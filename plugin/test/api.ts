@@ -1,4 +1,5 @@
 export * from "../src/catalog";
+export * from "../src/research";
 export * from "../src/manuscript";
 export * from "../src/locator";
 export * from "../src/dependent";
