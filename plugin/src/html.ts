@@ -16,6 +16,25 @@ export function formula(src: string) {
     md: block ? "\n\n$$\n" + tex + "\n$$\n\n" : "$" + tex + "$",
   };
 }
+// Prefer the visible object to a zero-width anchor or a caption inside it.
+export function jumpTarget(el: HTMLElement, root: HTMLElement) {
+  const block = el.closest<HTMLElement>("figure, .zs-table, li");
+  if (block && root.contains(block)) return block;
+  if (
+    el.matches("img, .zs-math") ||
+    el.textContent?.trim() ||
+    el.querySelector("img, table")
+  )
+    return el;
+  const next = el.nextElementSibling;
+  if (
+    next?.matches(
+      "figure, .zs-table, img, .zs-block, div, p, h1, h2, h3, h4, h5, h6",
+    )
+  )
+    return next as HTMLElement;
+  return el.parentElement && el.parentElement !== root ? el.parentElement : el;
+}
 export function renderHtml(root: HTMLElement, source: string, fileKey: string) {
   const doc = root.ownerDocument,
     article = parseArticle(doc, source);
@@ -27,6 +46,37 @@ export function renderHtml(root: HTMLElement, source: string, fileKey: string) {
   const targets = new Map<string, HTMLElement>(),
     refs = new Map<string, Mark>(),
     ambiguous = new Set<string>();
+  let clearJump: (() => void) | undefined;
+  function jump(id: string) {
+    const target = targets.get(id);
+    const win = doc.defaultView;
+    if (!target || !win) return;
+    clearJump?.();
+    const focus = jumpTarget(target, root);
+    const center = () =>
+      focus.scrollIntoView({ block: "center", inline: "nearest" });
+    // Lazy images may initially have zero height. Recenter after decoding,
+    // until the user moves on or another link is followed.
+    const pending = new win.AbortController();
+    const cancel = () => pending.abort();
+    const options = { capture: true, signal: pending.signal };
+    if (focus.matches("img") || focus.querySelector("img")) {
+      focus.addEventListener("load", center, options);
+      const pane = root.closest(".zs-scroll") ?? root;
+      for (const event of ["wheel", "pointerdown", "keydown"])
+        pane.addEventListener(event, cancel, options);
+    }
+    focus.classList.add("zs-jump-target");
+    center();
+    const clear = () => {
+      cancel();
+      win.clearTimeout(timeout);
+      focus.classList.remove("zs-jump-target");
+      clearJump = undefined;
+    };
+    const timeout = win.setTimeout(clear, 4200);
+    clearJump = clear;
+  }
   function record(n: string, id: string) {
     if (refs.has(n) && refs.get(n)?.ref !== id) ambiguous.add(n);
     refs.set(n, { attachment: fileKey, html: "1", ref: id });
@@ -102,6 +152,7 @@ export function renderHtml(root: HTMLElement, source: string, fileKey: string) {
             return;
           }
         } else img.src = data;
+        if (src.id) targets.set(src.id, img);
         parent.append(img);
       } else if (src.getAttribute("alt"))
         parent.append(src.getAttribute("alt")!);
@@ -123,14 +174,32 @@ export function renderHtml(root: HTMLElement, source: string, fileKey: string) {
       }
     if (src.id) targets.set(src.id, el);
     if (tag === "a") {
-      const ref = src.getAttribute("href")?.split("#")[1];
+      if (src.dataset.anchor && !targets.has(src.dataset.anchor))
+        targets.set(src.dataset.anchor, el);
+      let ref = src.getAttribute("href")?.slice(1);
       if (ref) {
+        try {
+          ref = decodeURIComponent(ref);
+        } catch {
+          // A literal percent in an old anchor is still a valid map key.
+        }
         const no = /^\[?(\d{1,4})\]?$/.exec(src.textContent?.trim() || "");
         if (no && /ref|bib|^b\d|^r\d/i.test(ref)) record(no[1], ref);
         el.className = "zs-jump";
-        el.onclick = () =>
-          targets.get(ref)?.scrollIntoView({ block: "center" });
         el.dataset.target = ref;
+        el.tabIndex = 0;
+        el.setAttribute("role", "link");
+        const id = ref;
+        el.onclick = (event) => {
+          event.stopPropagation();
+          jump(id);
+        };
+        el.onkeydown = (event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            el.click();
+          }
+        };
       }
     }
     for (const ch of src.childNodes) visit(ch, el);

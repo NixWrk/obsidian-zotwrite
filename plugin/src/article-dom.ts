@@ -59,6 +59,7 @@ export function parseArticle(doc: Document, source: string) {
       if (attrs.has(name)) el.setAttribute(name, value);
       if (name === "style" && /(?:^|;)\s*display\s*:\s*none/i.test(value))
         el.hidden = true;
+      if (name === "name" && tag === "a") el.dataset.anchor = value;
       if (name === "href" && tag === "a" && value.includes("#"))
         el.setAttribute("href", value.slice(value.indexOf("#")));
       if (name === "src" && tag === "img" && /^data:image\//i.test(value))

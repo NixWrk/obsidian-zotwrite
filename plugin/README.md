@@ -31,7 +31,9 @@ The status bar shows library and item counts when indexing finishes. The interfa
 
 1. Open a note in editing mode, put the cursor where you want the citation and click **Find article**.
 2. Expand a library and pick a collection. Search within it by author, title, journal, year or DOI. A count of **3 + 12** means three papers here and twelve more in subcollections. Direct results appear first, followed by groups for each subcollection. Turn off **Include subcollections** to see only the first group.
-3. Open **PDF** or **HTML**, select a passage and drag it to the **Insert here** caret in your note. Press **Esc** to cancel. **Insert quote** uses the editor cursor or replaces the selection. The reader shows the destination note, line and column. For a paraphrase, click **Insert citation** directly in the results.
+3. Open **PDF** or **HTML**, select a passage and drag the highlighted text inside the frame to the **Insert here** caret in your note. Press **Esc** to cancel. **Insert quote** uses the editor cursor or replaces the selection. The reader shows the destination note, line and column. For a paraphrase, click **Insert citation** directly in the results.
+
+   Follow an internal HTML link to briefly highlight the linked figure, table, equation or reference.
 
    In a narrow PDF pane, click the expand icon to enlarge the page. Click the percentage to fit it again. **HTML RU · PDF** means the file name identifies an attached PDF as its source. It does not confirm the page of a quote.
 4. In Live Preview or Reading view, click a formatted citation to return to its passage. A bibliography entry opens the first linked passage and reveals the paper in its Zotero collection. If no passage is linked, ZotWrite opens an available PDF or HTML. Click the reader title for article details.

@@ -244,8 +244,17 @@ test("quote button uses the reader window and is removed on close", async () => 
   );
   const article = win.document.querySelector("article");
   const cite = win.document.querySelector("button");
+  Object.defineProperty(article.parentElement, "scrollWidth", { value: 340 });
+  article.parentElement.scrollTop = 90;
   const clip = {
     range: {
+      getBoundingClientRect: () => ({
+        left: 10,
+        right: 50,
+        top: 15,
+        width: 40,
+        height: 15,
+      }),
       getClientRects: () => [{ left: 10, right: 50, top: 15, bottom: 30 }],
     },
   };
@@ -269,6 +278,13 @@ test("quote button uses the reader window and is removed on close", async () => 
     article.dispatchEvent(new win.Event("pointerup", { bubbles: true }));
     await new Promise((resolve) => win.requestAnimationFrame(resolve));
     const button = win.document.querySelector("button.zs-drag");
+    const outline = win.document.querySelector(".zs-quote-frame");
+    assert.equal(outline.parentElement, article.parentElement);
+    assert.equal(outline.style.left, "6px");
+    assert.equal(outline.style.top, "103px");
+    assert.equal(outline.style.width, "48px");
+    assert.equal(outline.style.height, "19px");
+    assert.equal(article.textContent, "Text");
     assert.equal(button.ownerDocument, win.document);
     assert.equal(button.parentElement.tagName, "HEADER");
     assert.equal(cite.isConnected, false);
@@ -277,6 +293,7 @@ test("quote button uses the reader window and is removed on close", async () => 
     assert.equal(button.isConnected, true);
     button.click();
     assert.equal(inserted.length, 1);
+    assert.equal(outline.isConnected, false);
     assert.equal(inserted[0][0], view);
     assert.equal(inserted[0][2], clip);
     assert.equal(win.document.querySelector("button"), cite);
@@ -294,6 +311,7 @@ test("quote button uses the reader window and is removed on close", async () => 
     assert.match(marker.textContent, /Insert here.*Line 2.*Column 10/);
     win.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape" }));
     assert.equal(marker.isConnected, false);
+    assert.equal(outline.isConnected, false);
     button.onpointerup(move);
     assert.equal(inserted.length, 1);
     article.dispatchEvent(new win.Event("pointerup", { bubbles: true }));
@@ -306,7 +324,9 @@ test("quote button uses the reader window and is removed on close", async () => 
     assert.equal(inserted[1][2], clip);
     assert.equal(inserted[1][3], 11);
     assert.equal(
-      win.document.querySelector(".zs-insert-point,.zs-selection-hint"),
+      win.document.querySelector(
+        ".zs-insert-point,.zs-selection-hint,.zs-quote-frame",
+      ),
       null,
     );
     release();

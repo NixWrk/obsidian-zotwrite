@@ -164,3 +164,68 @@ test("an active Zotero WAL is read from memory without touching the original", a
     fs.rmdirSync(dir);
   }
 });
+
+test("internal HTML links frame the visible target, restart on repeat and preserve citation marks", () => {
+  const { window } = new JSDOM("<main></main>");
+  const root = window.document.querySelector("main");
+  const calls = [];
+  window.HTMLElement.prototype.scrollIntoView = function () {
+    calls.push(this);
+  };
+  let timer = 0;
+  const pending = new Map();
+  window.setTimeout = (fn) => {
+    pending.set(++timer, fn);
+    return timer;
+  };
+  window.clearTimeout = (id) => pending.delete(id);
+  const image = '<img id="image" src="data:image/png;base64,QQ==">';
+  api.renderHtml(
+    root,
+    `
+    <p><a href="#fig-2">Figure 2</a><a href="#image">Image</a>
+    <a href="#table">Table</a><a href="#eq%201">Equation</a>
+    <a href="#ref-1">1</a><a href="#bad%">Broken</a></p>
+    <div id="fig-2">${image}<p>Caption</p></div>
+    <figure><a name="legacy"></a><figcaption>Caption</figcaption></figure>
+    <table id="table"><tr><td>42</td></tr></table>
+    <div id="eq 1">x + y</div>
+    <ul><li><a id="ref-1"></a>Reference text</li></ul>
+    <a href="#legacy">Figure 3</a>`,
+    "source",
+  );
+  const original = root.textContent;
+  const [fig, img, table, eq, ref, broken, legacy] =
+    root.querySelectorAll(".zs-jump");
+  const click = (link, target) => {
+    link.click();
+    assert.equal(calls.at(-1), target);
+    assert.deepEqual([...root.querySelectorAll(".zs-jump-target")], [target]);
+    assert.equal(pending.size, 1);
+  };
+  const block = root.querySelector("img").parentElement;
+  block.classList.add("zs-hit");
+  click(fig, block);
+  const loaded = () =>
+    root.querySelector("img").dispatchEvent(new window.Event("load"));
+  loaded();
+  assert.equal(calls.length, 2);
+  assert.equal(calls.at(-1), block);
+  click(fig, block);
+  root.dispatchEvent(new window.Event("wheel"));
+  loaded();
+  assert.equal(calls.length, 3);
+  click(img, root.querySelector("img"));
+  click(table, root.querySelector(".zs-table"));
+  click(eq, root.querySelector(".zs-table").nextElementSibling);
+  click(ref, root.querySelector("li"));
+  click(legacy, root.querySelector("figure"));
+  broken.click();
+  loaded();
+  assert.equal(calls.length, 8);
+  pending.get(timer)();
+  assert.equal(root.querySelector(".zs-jump-target"), null);
+  assert.ok(block.classList.contains("zs-hit"));
+  assert.equal(root.textContent, original);
+  window.close();
+});

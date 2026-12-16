@@ -12,7 +12,14 @@ import {
 } from "obsidian";
 import { hash, readHtml } from "./catalog";
 import { type Item, type Clip, type Mark, versionLabels, clean } from "./model";
-import { renderHtml, serialize, offsets, highlight, linkNumbers } from "./html";
+import {
+  renderHtml,
+  serialize,
+  offsets,
+  highlight,
+  linkNumbers,
+  jumpTarget,
+} from "./html";
 import {
   readMap,
   selectedMap,
@@ -202,8 +209,9 @@ export class Reader extends ItemView {
             hits[0].scrollIntoView({ block: "center" });
           } else new Notice(t("noHighlight"));
         } else if (state.ref) {
-          const el = rendered.targets.get(state.ref);
-          if (el) {
+          const target = rendered.targets.get(state.ref);
+          if (target) {
+            const el = jumpTarget(target, article);
             el.classList.add("zs-hit");
             el.scrollIntoView({ block: "center" });
           } else new Notice(t("missingLink"));
@@ -543,6 +551,37 @@ export class Reader extends ItemView {
       pointer: number | undefined,
       fromButton = false,
       frame = 0;
+    // Keep the frame outside the article so it cannot change quote offsets,
+    // serialized Markdown or the PDF text layer. It scrolls with the page.
+    const scroller = article.parentElement!;
+    const outline = doc.adoptNode(
+      createDiv({
+        cls: "zs-quote-frame",
+        attr: { "aria-hidden": "true" },
+      }),
+    );
+    const drawOutline = () => {
+      if (!clip) return;
+      const rect = clip.range.getBoundingClientRect();
+      if (!rect.width || !rect.height) return outline.remove();
+      const bounds = scroller.getBoundingClientRect();
+      const left = Math.max(
+        3,
+        rect.left - bounds.left + scroller.scrollLeft - 4,
+      );
+      const right = Math.min(
+        scroller.scrollWidth - 3,
+        rect.right - bounds.left + scroller.scrollLeft + 4,
+      );
+      Object.assign(outline.style, {
+        left: left + "px",
+        top: rect.top - bounds.top + scroller.scrollTop - 2 + "px",
+        width: Math.max(0, right - left) + "px",
+        height: rect.height + 4 + "px",
+      });
+      if (!outline.isConnected) scroller.append(outline);
+    };
+    const observer = win.ResizeObserver && new win.ResizeObserver(drawOutline);
     const describe = (view: MarkdownView, pos: number) => {
       const { line, ch } = view.editor.offsetToPos(pos);
       return [
@@ -557,6 +596,8 @@ export class Reader extends ItemView {
       if (id !== undefined && handle.hasPointerCapture?.(id))
         handle.releasePointerCapture(id);
       marker.remove();
+      observer?.disconnect();
+      outline.remove();
       hint.remove();
       handle.replaceWith(cite);
       clip = undefined;
@@ -590,6 +631,8 @@ export class Reader extends ItemView {
         handle.title = t("dragSelection") + "  ·  " + where;
         // A status line below the panes keeps the selection under the pointer.
         (article.closest(".zs-reading-panes") ?? handle).after(hint);
+        observer?.observe(article);
+        drawOutline();
       });
     };
     const start = (event: PointerEvent) => {
@@ -703,6 +746,7 @@ export class Reader extends ItemView {
     win.addEventListener("resize", clear);
     win.addEventListener("pointerdown", start, true);
     win.addEventListener("pointerup", refresh, true);
+    article.addEventListener("scroll", drawOutline, true);
     article.addEventListener("keyup", refresh);
     article.addEventListener("copy", copy, true);
     return () => {
@@ -714,6 +758,7 @@ export class Reader extends ItemView {
       win.removeEventListener("resize", clear);
       win.removeEventListener("pointerdown", start, true);
       win.removeEventListener("pointerup", refresh, true);
+      article.removeEventListener("scroll", drawOutline, true);
       article.removeEventListener("keyup", refresh);
       article.removeEventListener("copy", copy, true);
     };
