@@ -1,7 +1,7 @@
 import { citeOptions, parseEntry, type Entry } from "./locator";
 import { t } from "./i18n";
 import CSL from "citeproc";
-import type { Item } from "./model";
+import type { Item, Mark } from "./model";
 export type Citation = {
   from: number;
   to: number;
@@ -68,6 +68,77 @@ export function parse(text: string) {
   }
   return found;
 }
+// Generated links follow a citation in source order. The first is the
+// selected attachment. Later links can point to translations or mapped PDFs.
+export function fragmentMark(
+  href: string,
+  item: Item,
+  vault: string,
+): Mark | undefined {
+  if (!/^obsidian:\/\/(?:zotwrite|science|zotlit)-fragment\?/i.test(href))
+    return;
+  const q = new URLSearchParams(href.slice(href.indexOf("?") + 1));
+  const attachment = q.get("attachment");
+  if (
+    q.get("item") !== item.key ||
+    (q.has("vault") && q.get("vault") !== vault) ||
+    !attachment ||
+    !item.files.some((f) => f.key === attachment)
+  )
+    return;
+  const mark: Mark = { attachment };
+  for (const key of [
+    "selection",
+    "ref",
+    "digest",
+    "html",
+    "layout",
+    "documentId",
+    "blocks",
+    "mapFile",
+    "partner",
+    "pdfHash",
+    "area",
+    "annotation",
+    "object",
+  ] as const) {
+    const value = q.get(key);
+    if (value) mark[key] = value;
+  }
+  const page = Number(q.get("page"));
+  if (Number.isSafeInteger(page) && page > 0) mark.page = page;
+  return mark;
+}
+export function citedMark(
+  text: string,
+  item: Item,
+  items: Map<string, Item>,
+  vault: string,
+  position?: number,
+) {
+  const cites = parse(text).filter((c) =>
+    c.keys.some((k) => items.get(k) === item),
+  );
+  const origin = (c: Citation) => {
+    const end = text.indexOf("\n", c.to);
+    const tail = text.slice(c.to, end < 0 ? undefined : end);
+    for (const group of tail.matchAll(
+      /[ \t]*(?:·[ \t]*)?\[[^\]\n]*\]\((obsidian:\/\/(?:zotwrite|science|zotlit)-fragment\?[^)\s]+)\)/gy,
+    )) {
+      const mark = fragmentMark(group[1], item, vault);
+      if (mark) return mark;
+    }
+  };
+  if (position !== undefined) {
+    const exact = cites.find((c) => c.from === position);
+    if (exact) return origin(exact);
+  }
+  for (const cite of cites) {
+    const mark = origin(cite);
+    if (mark) return mark;
+  }
+}
+
 export function bind(items: Item[]) {
   const map = new Map<string, Item>();
   for (const item of items) map.set(item.cite, item);

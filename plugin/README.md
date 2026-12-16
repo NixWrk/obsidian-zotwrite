@@ -30,11 +30,11 @@ The status bar shows library and item counts when indexing finishes. The interfa
 ## Write and cite
 
 1. Open a note in editing mode, put the cursor where you want the citation and click **Find article**.
-2. Expand a library and pick a collection. Search within it by author, title, journal, year or DOI. **Include subcollections** is on by default.
-3. Open **PDF** or **HTML**, select a passage and click **Insert quote** in the reader header or drag the selection into your note. For a paraphrase, click **Insert citation** directly in the results.
+2. Expand a library and pick a collection. Search within it by author, title, journal, year or DOI. A count of **3 + 12** means three papers here and twelve more in subcollections. Direct results appear first, followed by groups for each subcollection. Turn off **Include subcollections** to see only the first group.
+3. Open **PDF** or **HTML**, select a passage and drag it to the **Insert here** caret in your note. Press **Esc** to cancel. **Insert quote** uses the editor cursor or replaces the selection. The reader shows the destination note, line and column. For a paraphrase, click **Insert citation** directly in the results.
 
-   In a narrow PDF pane, click **Read** to enlarge the page. Click the percentage to fit it again. **HTML RU · PDF** means the file name identifies an attached PDF as its source. It does not confirm the page of a quote.
-4. In Live Preview or Reading view, click the formatted citation or bibliography entry to reopen the paper. Follow the adjacent PDF or HTML link to return to the passage.
+   In a narrow PDF pane, click the expand icon to enlarge the page. Click the percentage to fit it again. **HTML RU · PDF** means the file name identifies an attached PDF as its source. It does not confirm the page of a quote.
+4. In Live Preview or Reading view, click a formatted citation to return to its passage. A bibliography entry opens the first linked passage and reveals the paper in its Zotero collection. If no passage is linked, ZotWrite opens an available PDF or HTML. Click the reader title for article details.
 
 Markdown keeps a Pandoc key such as `[@lane2025]`. ZotWrite adds a page locator when it can confirm the printed page number. [How translated passages are matched](#matching-translated-passages)
 
@@ -88,7 +88,7 @@ Hover over a dropdown to see the full style name or file path. Style changes upd
 
 The refresh button next to search rereads the local catalog. To open Zotero on startup, enable **Open Zotero at startup** in vault defaults. The system URI handler may bring Zotero to the foreground. This option is off by default.
 
-**Refresh and sync → Reload local libraries and styles** rescans local data. The plugin also checks for changes every minute. **Open Zotero to sync** brings up Zotero so you can check the active profile and run sync. Zotero manages [cloud sync](https://www.zotero.org/support/sync) and attachment downloads. The plugin reads local databases and never writes to them.
+Click the refresh icon next to library search to rescan local data. The plugin also checks for changes every minute. The cloud icon beside search opens Zotero so you can check the active profile and run sync. Zotero manages [cloud sync](https://www.zotero.org/support/sync) and attachment downloads. The plugin reads local databases and never writes to them.
 
 ## Cite several works together
 
@@ -133,7 +133,7 @@ Each export creates a new file under `ZotWrite Exports`.
 | For publication | Links citations to bibliography entries inside the DOCX. The built-in publication style separates volume, issue, pages or article number, and DOI. |
 | Personal copy · local file paths | Includes absolute paths on your computer. Keep this copy private. The viewer controls jumps to PDF pages and HTML anchors. |
 
-**Keep links to PDF and HTML in the text** applies to this export only. Leave it unchecked for submission. Checking it keeps ZotWrite links to the original passages and reveals the personal copy option. The source note is unchanged.
+**Keep links to PDF and HTML in the text** applies to this export only. Leave it unchecked for submission. Checking it keeps ZotWrite links to the original passages for editing and sharing. The personal copy option is always visible. The source note is unchanged.
 
 Before export, expand the warnings to see records classified as web pages, missing citation keys or journal articles with incomplete details. Check those records in Zotero and refresh the catalog. ZotWrite uses the parent record type, even if you read an HTML attachment. Bibliographic fields have priority over recognized lines in Extra. Free-form notes are excluded. The selected CSL determines which fields appear. The built-in publication style adapts [Dmitriy Rybakov’s numeric GOST style](resources/default.csl) under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The bundled style for live fields keeps the Zotero GOST identifier. Refreshing fields applies the style installed in Zotero.
 

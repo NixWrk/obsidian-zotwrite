@@ -217,3 +217,50 @@ test("clean installation and settings from 0.8.2 and 0.9.0 retain templates, key
     if (old) assert.equal(api.bind([a]).get("old"), a);
   }
 });
+
+test("a bibliography click reveals the library and opens the linked HTML even when PDF comes first", async () => {
+  const plugin = await startDesktop();
+  const item = {
+    cite: "paper",
+    key: "PAPER",
+    aliases: [],
+    csl: { type: "article-journal", title: "Test paper" },
+    files: [
+      { key: "PDF", kind: "pdf" },
+      { key: "RU", kind: "html" },
+    ],
+  };
+  plugin.items = api.bind([item]);
+  plugin.note = () => undefined;
+  const states = [];
+  const locations = [];
+  const reader = { setViewState: async ({ state }) => states.push(state) };
+  Object.assign(plugin.app.workspace, {
+    getLeavesOfType: () => [reader],
+    ensureSideLeaf: async (_, side, opts) => {
+      locations.push([side, opts.reveal, opts.active]);
+      return { view: null };
+    },
+    revealLeaf: async () => {},
+  });
+  const html = { attachment: "RU", selection: "5,18", layout: "1" };
+  const pdf = { attachment: "PDF", page: 2 };
+  const text = [html, pdf]
+    .map((mark) => "[@paper] · [File](" + api.link("Test", item.key, mark) + ")")
+    .join("\n\n");
+  for (const position of [undefined, text.lastIndexOf("[@paper]")]) {
+    const link = doc.createElement("a");
+    link.addClass = (cls) => link.classList.add(cls);
+    plugin.citationLink(link, ["paper"], undefined, () => ({ text, position }));
+    link.click();
+  }
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(structuredClone(states), [
+    { ...html, item: item.key },
+    { ...pdf, item: item.key },
+  ]);
+  assert.deepEqual(locations, [
+    ["right", true, false],
+    ["right", true, false],
+  ]);
+});

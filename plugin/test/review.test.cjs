@@ -186,7 +186,7 @@ test("quote button uses the reader window and is removed on close", async () => 
   }).outputFiles[0].text;
   const main = new JSDOM();
   const popout = new JSDOM(
-    "<header><button>Cite</button></header><section><article>Text</article></section>",
+    "<header><button>Cite</button></header><section class='zs-reading-panes'><article>Text</article></section>",
     {
       pretendToBeVisual: true,
     },
@@ -197,6 +197,16 @@ test("quote button uses the reader window and is removed on close", async () => 
   vm.runInNewContext(code, {
     module,
     require: (key) => (key === "obsidian" ? host : require(key)),
+    createDiv(opts) {
+      const el = main.window.document.createElement("div");
+      el.className = opts.cls;
+      return el;
+    },
+    createSpan(opts) {
+      const el = main.window.document.createElement("span");
+      el.className = opts.cls;
+      return el;
+    },
     createEl(tag, opts) {
       const el = main.window.document.createElement(tag);
       el.className = opts.cls;
@@ -204,14 +214,57 @@ test("quote button uses the reader window and is removed on close", async () => 
       return el;
     },
   });
-  let inserted = 0;
+  const inserted = [];
+  const target = win.document.createElement("main");
+  win.document.body.append(target);
+  const view = {
+    file: { basename: "Manuscript" },
+    getMode: () => "source",
+    editor: {
+      offsetToPos: (p) => ({ line: 1, ch: p - 2 }),
+      posToOffset: () => 5,
+      getCursor: () => ({ line: 1, ch: 3 }),
+      somethingSelected: () => false,
+      cm: {
+        contentDOM: target,
+        scrollDOM: { getBoundingClientRect: () => ({ top: 12, bottom: 400 }) },
+        state: { readOnly: false },
+        posAtCoords: ({ x }) => (x === 210 ? 11 : null),
+        coordsAtPos: () => ({ top: 80, left: 208, bottom: 102 }),
+      },
+    },
+  };
   const reader = new module.exports.Reader(
     {},
-    { note: () => ({}), insert: () => inserted++ },
+    {
+      note: () => view,
+      markdownViews: () => [view],
+      insert: (...args) => inserted.push(args),
+    },
   );
   const article = win.document.querySelector("article");
   const cite = win.document.querySelector("button");
-  const release = reader.bind(article, () => ({ range: {} }), cite);
+  const clip = {
+    range: {
+      getClientRects: () => [{ left: 10, right: 50, top: 15, bottom: 30 }],
+    },
+  };
+  const release = reader.bind(article, () => clip, cite);
+  win.document.elementFromPoint = (x) => (x === 210 ? target : article);
+  main.window.HTMLElement.prototype.setPointerCapture = () => {};
+  const start = () =>
+    article.dispatchEvent(
+      Object.assign(
+        new win.MouseEvent("pointerdown", {
+          clientX: 21,
+          clientY: 20,
+          button: 0,
+          bubbles: true,
+        }),
+        { pointerId: 5 },
+      ),
+    );
+  const move = { pointerId: 5, clientX: 210, clientY: 86 };
   try {
     article.dispatchEvent(new win.Event("pointerup", { bubbles: true }));
     await new Promise((resolve) => win.requestAnimationFrame(resolve));
@@ -223,10 +276,39 @@ test("quote button uses the reader window and is removed on close", async () => 
     article.parentElement.dispatchEvent(new win.Event("scroll"));
     assert.equal(button.isConnected, true);
     button.click();
-    assert.equal(inserted, 1);
+    assert.equal(inserted.length, 1);
+    assert.equal(inserted[0][0], view);
+    assert.equal(inserted[0][2], clip);
     assert.equal(win.document.querySelector("button"), cite);
     article.dispatchEvent(new win.Event("pointerup", { bubbles: true }));
     await new Promise((resolve) => win.requestAnimationFrame(resolve));
+    const hint = win.document.querySelector(".zs-selection-hint");
+    assert.match(button.textContent, /or drag the text/);
+    assert.match(button.title, /Drag the selection/);
+    assert.equal(hint.previousElementSibling, article.parentElement);
+    assert.match(hint.textContent, /Manuscript.*Line 2.*Column 4/);
+    start();
+    button.onpointermove(move);
+    const marker = win.document.querySelector(".zs-insert-point");
+    assert.equal(marker.style.left, "208px");
+    assert.match(marker.textContent, /Insert here.*Line 2.*Column 10/);
+    win.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape" }));
+    assert.equal(marker.isConnected, false);
+    button.onpointerup(move);
+    assert.equal(inserted.length, 1);
+    article.dispatchEvent(new win.Event("pointerup", { bubbles: true }));
+    await new Promise((resolve) => win.requestAnimationFrame(resolve));
+    start();
+    button.onpointermove(move);
+    button.onpointerup(move);
+    assert.equal(inserted.length, 2);
+    assert.equal(inserted[1][0], view);
+    assert.equal(inserted[1][2], clip);
+    assert.equal(inserted[1][3], 11);
+    assert.equal(
+      win.document.querySelector(".zs-insert-point,.zs-selection-hint"),
+      null,
+    );
     release();
     assert.equal(win.document.querySelector("button"), cite);
   } finally {

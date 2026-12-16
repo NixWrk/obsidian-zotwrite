@@ -39,6 +39,20 @@ test("collection browsing includes nested items once and reaches records after 8
   const tree = api.collectionTree(catalog);
   assert.equal(tree.get("A").children.get("Root").count, 102);
   assert.equal(tree.get("B").children.get("Root").count, 1);
+  assert.equal(tree.get("A").children.get("Root").own, 2);
+  const groups = api.groupedWorks(catalog, scope, result);
+  assert.deepEqual(
+    groups.map((g) => [g.label, g.choices.length]),
+    [
+      ["", 2],
+      ["Leaf", 100],
+    ],
+  );
+  assert.equal(api.itemFolder(catalog.items[100], scope), "Root");
+  assert.equal(
+    api.itemFolder(catalog.items[100], api.allWorks()),
+    "Root / Leaf",
+  );
 });
 test("printed sequence overrides misleading page labels but not a different journal range", () => {
   const pages = Array.from({ length: 6 }, (_, i) => ({

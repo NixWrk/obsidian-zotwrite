@@ -29,6 +29,8 @@ import { readHtml, scan, type CatalogRows } from "./catalog";
 
 import {
   bind,
+  citedMark,
+  fragmentMark,
   parse,
   renderCitations,
   refsSuffix,
@@ -447,7 +449,11 @@ export default class ZotWrite extends Plugin {
     const follow = (params: Record<string, string>) => {
       const item = this.catalog?.items.find((i) => i.key === params.item);
       if (item && params.attachment)
-        void this.open(item, { ...params, attachment: params.attachment });
+        void this.open(
+          item,
+          { ...params, attachment: params.attachment },
+          true,
+        ).catch((e) => this.warn(e));
       else new Notice(t("missingSource"));
     };
     this.registerObsidianProtocolHandler("zotwrite-fragment", follow);
@@ -512,7 +518,9 @@ export default class ZotWrite extends Plugin {
           for (const [key, value] of bibliography) {
             const line = div.createEl("p", { text: value });
             line.id = "zs-" + key;
-            this.citationLink(line, [key]);
+            this.citationLink(line, [key], undefined, () => ({
+              text: markdown,
+            }));
           }
           p.replaceWith(div);
         }
@@ -540,7 +548,18 @@ export default class ZotWrite extends Plugin {
             continue;
           }
           const a = el.ownerDocument.adoptNode(createEl("a", { text: label }));
-          this.citationLink(a, c.keys);
+          this.citationLink(a, c.keys, undefined, () => {
+            const next = a.nextSibling;
+            const adjacent =
+              next?.nodeType === 3 && /^[\s·]*$/.test(next.textContent || "")
+                ? next.nextSibling
+                : next;
+            const href =
+              adjacent?.nodeType === 1
+                ? (adjacent as Element).getAttribute("href")
+                : null;
+            return { text: markdown, href: href || undefined };
+          });
           hit.replaceWith(a);
         }
     });
@@ -666,7 +685,21 @@ export default class ZotWrite extends Plugin {
       return void new Notice(t("changedNote"));
     new CitationEditor(this, view, cite).open();
   }
-  citationLink(el: HTMLElement, keys: string[], edit?: () => void) {
+  citationLink(
+    el: HTMLElement,
+    keys: string[],
+    edit?: () => void,
+    context?: () => { text: string; position?: number; href?: string },
+  ) {
+    const open = (item: Item) => {
+      const source = context?.();
+      this.openCited(
+        item,
+        source?.text ?? this.note()?.editor.getValue() ?? "",
+        source?.position,
+        source?.href,
+      );
+    };
     el.addClass("zs-source-link");
     el.tabIndex = 0;
     el.setAttribute("role", "link");
@@ -699,7 +732,7 @@ export default class ZotWrite extends Plugin {
               i
                 .setTitle(cslTitle(item))
                 .setIcon("book-open")
-                .onClick(() => this.openSource(item)),
+                .onClick(() => open(item)),
             );
         }
         menu.showAtMouseEvent(e);
@@ -712,11 +745,11 @@ export default class ZotWrite extends Plugin {
         new Notice(t("missingRecord"));
         return;
       }
-      if (items.length === 1) return this.openSource(items[0]);
+      if (items.length === 1) return open(items[0]);
       const menu = new Menu();
       for (const item of items)
         menu.addItem((entry) =>
-          entry.setTitle(cslTitle(item)).onClick(() => this.openSource(item)),
+          entry.setTitle(cslTitle(item)).onClick(() => open(item)),
         );
       const rect = el.getBoundingClientRect();
       menu.showAtPosition({ x: rect.left, y: rect.bottom });
@@ -739,15 +772,35 @@ export default class ZotWrite extends Plugin {
       }
     };
   }
-  openSource(item: Item) {
+  openCited(item: Item, text: string, position?: number, href?: string) {
+    const vault = this.app.vault.getName();
+    const mark =
+      (href && fragmentMark(href, item, vault)) ||
+      citedMark(text, item, this.items, vault, position);
+    if (mark) void this.open(item, mark, true).catch((e) => this.warn(e));
+    else this.openSource(item, true);
+  }
+  private locate(item: Item) {
+    const w = this.app.workspace;
+    void w
+      .ensureSideLeaf(LIBRARY, "right", { active: false, reveal: true })
+      .then((leaf) => {
+        if (leaf.view instanceof LibraryView) leaf.view.reveal(item);
+      })
+      .catch((e) => this.warn(e));
+  }
+  openSource(item: Item, locate = false) {
     const file =
       item.files.find((f) => f.kind === "pdf") ||
       item.files.find((f) => f.lang === "RU") ||
       item.files[0];
     if (file) {
-      void this.open(item, { attachment: file.key }).catch((e) => this.warn(e));
+      void this.open(item, { attachment: file.key }, locate).catch((e) =>
+        this.warn(e),
+      );
       return;
     }
+    if (locate) this.locate(item);
     const modal = new Modal(this.app);
     modal.setTitle(t("article"));
     workInfo(modal.contentEl, item);
@@ -763,9 +816,13 @@ export default class ZotWrite extends Plugin {
       });
     modal.open();
   }
-  async open(item: Item, mark: Mark) {
+  async open(item: Item, mark: Mark, locate = false) {
     const w = this.app.workspace;
     const note = this.note();
+    if (locate) this.locate(item);
+    else
+      for (const { view } of w.getLeavesOfType(LIBRARY))
+        if (view instanceof LibraryView) view.markOpened(item.key);
     const leaf =
       w.getLeavesOfType(READER)[0] ||
       (note

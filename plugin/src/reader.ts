@@ -5,6 +5,8 @@ import { t } from "./i18n";
 import {
   type ViewStateResult,
   ItemView,
+  setIcon,
+  type MarkdownView,
   WorkspaceLeaf,
   Notice,
 } from "obsidian";
@@ -77,7 +79,11 @@ export class Reader extends ItemView {
     }
     this.item = item;
     const heading = root.createDiv("zs-heading");
-    workInfo(heading, item);
+    const headingInfo = workInfo(heading, item, () =>
+      this.plugin.articleCard(item),
+    );
+    const title = headingInfo.querySelector<HTMLButtonElement>(".zs-title");
+    if (title) title.title = t("card11") + " · " + cslTitle(item);
     const cite = heading.createEl("button", { text: t("insert") });
     cite.onclick = () => {
       const note = this.plugin.note();
@@ -135,11 +141,21 @@ export class Reader extends ItemView {
       this.paintMarks = undefined;
       scroller.onscroll = null;
     });
-    const button = (name: string, label: string, run: () => void) => {
+    const button = (
+      name: string,
+      label: string,
+      run: () => void,
+      icon?: string,
+    ) => {
       const b = controls.createEl("button", {
         text: name,
         attr: { title: label, "aria-label": label },
       });
+      if (icon) {
+        b.empty();
+        setIcon(b, icon);
+        b.addClass("zs-tool-icon");
+      }
       b.onclick = run;
       return b;
     };
@@ -383,8 +399,12 @@ export class Reader extends ItemView {
       reset.addClass("zs-zoom");
       const larger = button("+", t("zoomIn"), () => scaleTo(zoom + 0.15));
       if (file.kind === "pdf") {
-        button(t("readingWidth"), t("readingHint"), () =>
-          scaleTo(Math.max(1, 850 / Math.max(1, scroller.clientWidth - 24))),
+        button(
+          t("readingWidth"),
+          t("readingHint"),
+          () =>
+            scaleTo(Math.max(1, 850 / Math.max(1, scroller.clientWidth - 24))),
+          "maximize-2",
         );
       }
       const capture = (): Clip | undefined => {
@@ -429,23 +449,38 @@ export class Reader extends ItemView {
       };
       cleanups.push(this.bind(article, capture, cite));
       if (file.kind === "html") this.paintMarks();
-      button(t("card11"), t("card11"), () => this.plugin.articleCard(item));
-      button(t("marks11"), t("marks11"), () => highlights(this.plugin, item));
-      const annot = button(t("annotate11"), t("annotate11"), () => {
-        const clip = capture();
-        if (!clip) return void new Notice(t("missing11"));
-        void saveClip(this.plugin, clip).catch((e) => this.plugin.warn(e));
-      });
+      button(
+        t("marks11"),
+        t("marks11"),
+        () => highlights(this.plugin, item),
+        "highlighter",
+      );
+      const annot = button(
+        t("annotate11"),
+        t("annotate11"),
+        () => {
+          const clip = capture();
+          if (!clip) return void new Notice(t("missing11"));
+          void saveClip(this.plugin, clip).catch((e) => this.plugin.warn(e));
+        },
+        "bookmark-plus",
+      );
       annot.onmousedown = (e) => e.preventDefault();
       if (file.kind === "pdf")
-        button(t("area11"), t("area11"), () =>
-          region(this.plugin, item, mark, article),
+        button(
+          t("area11"),
+          t("area11"),
+          () => region(this.plugin, item, mark, article),
+          "scan",
         );
       else {
         const materials = t("materialLabel");
         if (article.querySelector("table,img"))
-          button(materials, materials, () =>
-            htmlMaterial(this.plugin, item, mark, article),
+          button(
+            materials,
+            materials,
+            () => htmlMaterial(this.plugin, item, mark, article),
+            "table-2",
           );
         if (item.files.some((a) => a.kind === "html" && a.key !== file.key)) {
           const pair = button(
@@ -461,6 +496,7 @@ export class Reader extends ItemView {
                 article,
                 pair,
               ).catch((e) => this.plugin.warn(e)),
+            "columns-2",
           );
         }
       }
@@ -486,7 +522,46 @@ export class Reader extends ItemView {
         attr: { type: "button" },
       }),
     );
-    // A native button also fires click for keyboard and assistive activation.
+    const help = doc.adoptNode(createSpan({ cls: "zs-drag-help" }));
+    help.textContent = t("dragAlternative");
+    handle.append(help);
+    const hint = doc.adoptNode(
+      createDiv({
+        cls: "zs-selection-hint",
+        attr: { "aria-live": "polite" },
+      }),
+    );
+    const marker = doc.adoptNode(
+      createDiv({
+        cls: "zs-insert-point",
+        attr: { "aria-hidden": "true" },
+      }),
+    );
+    const label = doc.adoptNode(createSpan({ cls: "zs-insert-label" }));
+    marker.append(label);
+    let clip: Clip | undefined,
+      pointer: number | undefined,
+      fromButton = false,
+      frame = 0;
+    const describe = (view: MarkdownView, pos: number) => {
+      const { line, ch } = view.editor.offsetToPos(pos);
+      return [
+        view.file?.basename,
+        t("lineNumber") + (line + 1),
+        t("columnNumber") + (ch + 1),
+      ].join(" · ");
+    };
+    const clear = () => {
+      const id = pointer;
+      pointer = undefined;
+      if (id !== undefined && handle.hasPointerCapture?.(id))
+        handle.releasePointerCapture(id);
+      marker.remove();
+      hint.remove();
+      handle.replaceWith(cite);
+      clip = undefined;
+      win.cancelAnimationFrame(frame);
+    };
     handle.onclick = () => {
       if (!clip) return;
       const dest = this.plugin.note();
@@ -494,28 +569,31 @@ export class Reader extends ItemView {
       else new Notice(t("editNote"));
       clear();
     };
-    let clip: Clip | undefined,
-      dragging = false,
-      fromButton = false,
-      frame = 0;
-    const clear = () => {
-      handle.replaceWith(cite);
-      clip = undefined;
-      dragging = false;
-      win.cancelAnimationFrame(frame);
-    };
-    const refresh = (evt: PointerEvent) => {
-      if (dragging) return;
+    const refresh = (evt: PointerEvent | KeyboardEvent) => {
+      if (pointer !== undefined || ("key" in evt && evt.key === "Escape"))
+        return;
       if (!article.contains(evt.target as Node)) return clear();
       win.cancelAnimationFrame(frame);
       frame = win.requestAnimationFrame(() => {
         clip = capture();
         if (!clip) return clear();
         cite.replaceWith(handle);
+        const dest = this.plugin.note();
+        const editor = dest?.editor;
+        const where =
+          dest && editor && dest.getMode() === "source"
+            ? (editor.somethingSelected() ? t("selectedText") : t("clickAt")) +
+              " · " +
+              describe(dest, editor.posToOffset(editor.getCursor("from")))
+            : t("editNote");
+        hint.textContent = where;
+        handle.title = t("dragSelection") + "  ·  " + where;
+        // A status line below the panes keeps the selection under the pointer.
+        (article.closest(".zs-reading-panes") ?? handle).after(hint);
       });
     };
     const start = (event: PointerEvent) => {
-      if (!clip || event.button !== 0) return;
+      if (!clip || event.button !== 0 || pointer !== undefined) return;
       if (
         event.target !== handle &&
         (!article.contains(event.target as Node) ||
@@ -531,33 +609,81 @@ export class Reader extends ItemView {
       event.preventDefault();
       event.stopPropagation();
       fromButton = event.target === handle;
-      dragging = true;
+      pointer = event.pointerId;
       handle.setPointerCapture(event.pointerId);
     };
-    handle.onpointerup = (e) => {
-      const selected = clip;
-      if (!selected || !dragging) return;
+    // Measure the actual CodeMirror text position. Never move the user's
+    // selection to preview a drop or accept a toolbar as an editor.
+    const preview = (e: PointerEvent) => {
       const target = doc.elementFromPoint(e.clientX, e.clientY);
       const view = this.plugin
         .markdownViews()
         .find(
-          (v) => v.getMode() === "source" && v.containerEl.contains(target),
+          (v) =>
+            v.getMode() === "source" &&
+            v.file &&
+            (v.editor.cm.contentDOM.contains(target) ||
+              v.editor.cm.scrollDOM === target),
         );
-      const pos = view?.editor.cm?.posAtCoords({
-        x: e.clientX,
-        y: e.clientY,
-      });
-      const click = fromButton && target === handle;
-      if (click) return handle.click();
-      clear();
-      if (target === handle || article.contains(target)) return;
-      if (!view || pos == null) {
-        new Notice(t("drop"));
+      const cm = view?.editor.cm;
+      const pos = cm?.posAtCoords({ x: e.clientX, y: e.clientY });
+      const rect = pos == null ? null : cm?.coordsAtPos(pos);
+      if (
+        !view ||
+        !cm ||
+        pos == null ||
+        !rect ||
+        cm.state.readOnly ||
+        cm.contentDOM.contentEditable === "false"
+      ) {
+        marker.remove();
         return;
       }
-      this.plugin.insert(view, selected.item, selected, pos);
+      const bounds = cm.scrollDOM.getBoundingClientRect();
+      if (rect.bottom < bounds.top || rect.top > bounds.bottom) {
+        marker.remove();
+        return;
+      }
+      if (!marker.isConnected) doc.body.append(marker);
+      label.textContent = t("dropHere") + " · " + describe(view, pos);
+      const left = Math.round(rect.left),
+        top = Math.round(rect.top);
+      Object.assign(marker.style, {
+        left: left + "px",
+        top: top + "px",
+        height: Math.max(14, rect.bottom - rect.top) + "px",
+      });
+      label.style.left =
+        Math.max(
+          8 - left,
+          Math.min(-8, win.innerWidth - left - label.offsetWidth - 8),
+        ) + "px";
+      marker.classList.toggle("is-below", top < 42);
+      return { view, pos };
+    };
+    handle.onpointermove = (e) => {
+      if (pointer !== undefined && pointer === e.pointerId) preview(e);
+    };
+    handle.onpointerup = (e) => {
+      const selected = clip;
+      if (!selected || pointer !== e.pointerId) return;
+      const target = doc.elementFromPoint(e.clientX, e.clientY);
+      if (fromButton && target === handle) return handle.click();
+      const drop = preview(e);
+      clear();
+      if (target === handle || article.contains(target)) return;
+      if (!drop) return void new Notice(t("drop"));
+      this.plugin.insert(drop.view, selected.item, selected, drop.pos);
+    };
+    const cancel = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && clip) clear();
     };
     handle.onpointercancel = clear;
+    handle.onlostpointercapture = () => {
+      if (pointer !== undefined) clear();
+    };
+    win.addEventListener("keydown", cancel, true);
+    win.addEventListener("blur", clear);
     const copy = (e: ClipboardEvent) => {
       const c = capture();
       if (!c || !e.clipboardData) return;
@@ -577,14 +703,18 @@ export class Reader extends ItemView {
     win.addEventListener("resize", clear);
     win.addEventListener("pointerdown", start, true);
     win.addEventListener("pointerup", refresh, true);
+    article.addEventListener("keyup", refresh);
     article.addEventListener("copy", copy, true);
     return () => {
       clear();
+      win.removeEventListener("keydown", cancel, true);
+      win.removeEventListener("blur", clear);
       win.removeEventListener("focusin", dismiss, true);
       win.removeEventListener("contextmenu", clear, true);
       win.removeEventListener("resize", clear);
       win.removeEventListener("pointerdown", start, true);
       win.removeEventListener("pointerup", refresh, true);
+      article.removeEventListener("keyup", refresh);
       article.removeEventListener("copy", copy, true);
     };
   }

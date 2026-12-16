@@ -1,5 +1,19 @@
 // UI language follows Obsidian. CSL and document settings are independent.
 const messages = {
+  descendants: ["In subcollections", "Во вложенных"],
+  totalWorks: ["Total", "Всего"],
+  dragAlternative: ["or drag the text", "или перетащите текст"],
+  dragSelection: [
+    "Drag the selection into your note",
+    "Перетащите выделение в заметку",
+  ],
+  clickAt: ["Insert at cursor", "Вставка по кнопке"],
+  selectedText: [
+    "Click to replace selection",
+    "Кнопка заменит выделенный текст",
+  ],
+  dropHere: ["Insert here", "Вставить сюда"],
+  columnNumber: ["Column ", "Столбец "],
   addMaterial: ["Insert into note", "Вставить в заметку"],
   materialLabel: ["Figures and tables", "Рисунки и таблицы"],
   materialSource: ["Source", "Источник"],
@@ -323,7 +337,10 @@ const messages = {
   sources: ["Sources", "Источники"],
   check: ["Check sources", "Проверить источники"],
   settings: ["Formatting and settings", "Оформление и настройки"],
-  syncMenu: ["Refresh and sync", "Обновление и синхронизация"],
+  personalCopyHint: [
+    "Includes file paths on this computer. Keep this copy private.",
+    "В документе будут пути к файлам на этом компьютере. Только для личного использования.",
+  ],
   reloadLocal: [
     "Reload local libraries and styles",
     "Перечитать локальные библиотеки и стили",

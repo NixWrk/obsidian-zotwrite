@@ -1,6 +1,5 @@
 import { t } from "./i18n";
 import {
-  Menu,
   Modal,
   Notice,
   Setting,
@@ -120,35 +119,18 @@ export class Actions {
       },
       true,
     );
-    button(bar, "list-ordered", t("sources"), () => void this.sources());
+    button(
+      bar,
+      "list-ordered",
+      t("sources"),
+      () => void this.sources(),
+    ).addClass("zs-sources-button");
     button(bar, "file-output", "Word", () => new WordExport(this.p).open());
-    button(bar, "list-checks", t("check"), () => this.check(), true);
     const style = button(bar, "sliders-horizontal", t("settings"), () =>
       new Preferences(this.p).open(),
     );
     style.addClass("zs-style-button");
-    button(bar, "refresh-cw", t("syncMenu"), (e) => this.syncMenu(e), true);
     return style;
-  }
-  syncMenu(event: MouseEvent) {
-    const menu = new Menu();
-    menu.addItem((i) =>
-      i
-        .setTitle(t("reloadLocal"))
-        .setIcon("refresh-cw")
-        .onClick(() => this.reload()),
-    );
-    menu.addItem((i) =>
-      i
-        .setTitle(t("openZotero"))
-        .setIcon("cloud")
-        .onClick(() => {
-          window.open("zotero://select");
-          new Notice(t("syncHint"), 9000);
-        }),
-    );
-    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    menu.showAtPosition({ x: rect.left, y: rect.bottom });
   }
   async reload() {
     const p = this.p;
@@ -256,19 +238,31 @@ class WordExport extends Modal {
           .filter(Boolean)
           .join(" · "),
       );
-    summary.addButton((b) =>
+    summary.addExtraButton((b) =>
       b
-        .setButtonText(t("showReport") + " · " + report.issues.length)
+        .setIcon("sliders-horizontal")
+        .setTooltip(t("settings"))
         .onClick(() => {
           this.close();
-          p.actions.check();
+          new Preferences(p).open();
         }),
+    );
+    summary.addButton((b) =>
+      b.setButtonText(t("showReport")).onClick(() => {
+        this.close();
+        p.actions.check();
+      }),
     );
     if (journal.unknown)
       root.createDiv({
         cls: "zs-missing",
         text: t("journalUnknown") + journal.unknown,
       });
+    const issues = root.createEl("details", { cls: "zs-word-help" });
+    issues.hidden = !report.issues.length;
+    issues.createEl("summary", {
+      text: t("check") + " · " + report.issues.length,
+    });
     for (const key of [
       "lostRecord",
       "mandatory",
@@ -281,9 +275,8 @@ class WordExport extends Modal {
         report.issues.filter((i) => i.group === key).map((i) => i.detail),
       );
       if (!rows.size) continue;
-      const info = root.createEl("details", { cls: "zs-word-help" });
-      info.createEl("summary", { text: t(key) + " (" + rows.size + ")" });
-      const list = info.createEl("ul");
+      issues.createEl("strong", { text: t(key) + " (" + rows.size + ")" });
+      const list = issues.createEl("ul");
       for (const row of rows) list.createEl("li", { text: row });
     }
     const label = root.createEl("label", { cls: "zs-keep-links" });
@@ -313,19 +306,11 @@ class WordExport extends Modal {
       .addButton((b) =>
         b.setButtonText(t("editProfile")).onClick(() => exportAs("editing")),
       );
-    const local = new Setting(root).addButton((b) =>
-      b.setButtonText(t("localProfile")).onClick(() => exportAs("local")),
-    );
-    local.settingEl.hidden = true;
-    keep.onchange = () => {
-      local.settingEl.hidden = !keep.checked;
-    };
-    new Setting(root).addButton((b) =>
-      b.setButtonText(t("wordStyle")).onClick(() => {
-        this.close();
-        new Preferences(p).open();
-      }),
-    );
+    new Setting(root)
+      .setDesc(t("personalCopyHint"))
+      .addButton((b) =>
+        b.setButtonText(t("localProfile")).onClick(() => exportAs("local")),
+      );
   }
 }
 

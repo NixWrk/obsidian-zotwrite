@@ -56,7 +56,8 @@ export function collectionTree(catalog: Catalog) {
     const root = libraries.get(item.library);
     if (!root) continue;
     const visited = new Set([root]);
-    for (const f of item.folders) {
+    if (!item.folders.length) root.own++;
+    for (const f of new Set(item.folders)) {
       let node = root;
       for (const id of f.split(" / ")) {
         const child = node.children.get(id);
@@ -64,6 +65,7 @@ export function collectionTree(catalog: Catalog) {
         node = child;
         visited.add(node);
       }
+      if (node.path === f) node.own++;
     }
     for (const node of visited) node.count++;
   }
@@ -74,7 +76,61 @@ export type Branch = {
   path: string;
   children: Map<string, Branch>;
   count: number;
+  own: number;
 };
 function branch(name: string, path: string): Branch {
-  return { name, path, children: new Map(), count: 0 };
+  return { name, path, children: new Map(), count: 0, own: 0 };
+}
+
+// A work may be filed in several collections. Keep it in the current one
+// when possible, then prefer the most specific matching branch.
+export function itemFolder(item: Item, scope: Scope) {
+  const parent = item.library === scope.library ? scope.path : "";
+  if (parent && item.folders.includes(parent)) return parent;
+  const under = item.folders.filter(
+    (f) => !parent || f.startsWith(parent + " / "),
+  );
+  return (
+    [...(under.length ? under : item.folders)].sort(
+      (a, b) =>
+        b.split(" / ").length - a.split(" / ").length || a.localeCompare(b),
+    )[0] ?? ""
+  );
+}
+
+export function groupedWorks(
+  catalog: Catalog,
+  scope: Scope,
+  choices: Choice[],
+) {
+  if (!scope.path || scope.direct)
+    return [{ path: scope.path, label: "", choices }];
+  const names = new Map(
+    catalog.folders[scope.library].map((f) => [f.path, f.name]),
+  );
+  const groups = new Map<string, Choice[]>();
+  for (const choice of choices) {
+    const path = itemFolder(choice.item, scope);
+    const group = groups.get(path) ?? [];
+    group.push(choice);
+    groups.set(path, group);
+  }
+  const order = new Intl.Collator(language, { numeric: true });
+  return [...groups]
+    .map(([path, choices]) => {
+      let current = scope.path;
+      const label =
+        path === current
+          ? ""
+          : path
+              .slice(current.length + 3)
+              .split(" / ")
+              .map((part) => {
+                current += " / " + part;
+                return names.get(current) ?? "";
+              })
+              .join(" › ");
+      return { path, label, choices };
+    })
+    .sort((a, b) => order.compare(a.label, b.label));
 }

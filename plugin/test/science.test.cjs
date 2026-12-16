@@ -147,3 +147,81 @@ for (const profile of ["delivery", "local", "editing"])
       assert.equal((doc.match(/Example book/g) || []).length, 3);
     }
   });
+
+test("citations return to the exact source attachment and the bibliography uses the first linked passage", () => {
+  const record = {
+    ...item,
+    aliases: ["previous"],
+    files: [
+      ...item.files,
+      { key: "RU", kind: "html" },
+      { key: "EN", kind: "html" },
+    ],
+  };
+  const records = api.bind([record]);
+  const link = (m) => " · [File](" + api.link("Demo", record.key, m) + ")";
+  const html = {
+    attachment: "RU",
+    layout: "1",
+    selection: "7,24",
+    digest: "hash",
+    documentId: "d",
+    blocks: "b-1,b-2",
+  };
+  const pdf = {
+    attachment: "PDF",
+    page: 4,
+    selection: "10,21",
+    pdfHash: "verified",
+  };
+  const md = [
+    "[@example]",
+    "\u0060[@example]" + link(pdf) + "\u0060",
+    "[@previous]" + link(html) + link({ attachment: "EN" }) + link(pdf),
+    "[@example, p. 4]" + link(pdf),
+  ].join("\n\n");
+  assert.deepEqual(api.citedMark(md, record, records, "Demo"), html);
+  assert.deepEqual(
+    api.citedMark(md, record, records, "Demo", md.lastIndexOf("[@example")),
+    pdf,
+  );
+  assert.equal(api.citedMark(md, record, records, "Demo", 0), undefined);
+  assert.equal(api.citedMark(md, record, records, "Other"), undefined);
+  assert.equal(
+    api.citedMark(
+      "[@example]" + link({ attachment: "outside" }),
+      record,
+      records,
+      "Demo",
+    ),
+    undefined,
+  );
+  assert.equal(
+    api.citedMark(
+      "[@example] plain prose" + link(html),
+      record,
+      records,
+      "Demo",
+    ),
+    undefined,
+  );
+  assert.equal(
+    api.citedMark(
+      "[@example]" + link(html).replace("BOOK", "other"),
+      record,
+      records,
+      "Demo",
+    ),
+    undefined,
+  );
+  assert.deepEqual(
+    api.citedMark(
+      "[@example]" +
+        link(html).replace("zotwrite-fragment", "science-fragment"),
+      record,
+      records,
+      "Demo",
+    ),
+    html,
+  );
+});

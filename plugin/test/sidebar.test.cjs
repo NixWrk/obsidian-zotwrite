@@ -142,6 +142,13 @@ test("sidebar selects nested and same-name collections, retains filters and open
   folder("Моя библиотека").click();
   folder("Методы / Анализ").click();
   assert.match(get(".zs-library-line").textContent, /42/);
+  assert.equal(get(".zs-split-count").textContent, "1 + 41");
+  assert.match(get(".zs-split-count").title, /Всего · 42/);
+  assert.deepEqual(
+    all(".zs-group-title").map((e) => e.textContent),
+    ["В этой коллекции · 1", "Статьи · 41"],
+  );
+  assert.equal(get(".zs-result .zs-title").textContent, "Работа 41");
   get(".zs-direct input").click();
   assert.equal(all(".zs-result").length, 1);
   get(".zs-direct input").click();
@@ -212,6 +219,25 @@ test("sidebar selects nested and same-name collections, retains filters and open
   assert.equal(get(".is-current"), null);
   get(".zs-scope").click();
   assert.equal(get(".zs-scope").getAttribute("aria-expanded"), "false");
+  input.value = "unrelated search";
+  view.reveal(plugin.catalog.items[40]);
+  assert.equal(input.value, "");
+  assert.equal(get(".zs-scope").getAttribute("aria-expanded"), "true");
+  assert.equal(
+    get(".zs-scope").title,
+    "Моя библиотека › Методы / Анализ › Статьи",
+  );
+  assert.equal(
+    get('.zs-folder[aria-pressed="true"]').closest("[hidden]"),
+    null,
+  );
+  assert.equal(get("[aria-current=true] .zs-title").textContent, "Работа 40");
+  assert.equal(all(".zs-result").length, 40);
+  view.markOpened("SECRET3");
+  assert.equal(all("[aria-current=true]").length, 1);
+  assert.equal(get("[aria-current=true] .zs-title").textContent, "Работа 3");
+  view.refresh();
+  assert.equal(get("[aria-current=true] .zs-title").textContent, "Работа 3");
   await view.onClose();
   window.close();
 });

@@ -6,6 +6,8 @@ import { cslTitle, workInfo } from "./work";
 import {
   allWorks,
   collectionTree,
+  groupedWorks,
+  itemFolder,
   queryLibrary,
   type Branch,
   type Choice,
@@ -33,6 +35,40 @@ export class LibraryView extends ItemView {
   private timer = 0;
   private treeInitialized = false;
   private shown = pageSize;
+  private currentKey?: string;
+  private selectedRow?: HTMLElement;
+
+  reveal(item: Choice["item"]) {
+    if (!this.tree || !this.plugin.catalog) return;
+    const path = itemFolder(item, this.filter);
+    this.filter = { library: item.library, path, direct: !this.direct.checked };
+    this.currentKey = item.key;
+    this.tree.hidden = false;
+    this.scopeLabel.setAttribute("aria-expanded", "true");
+    let parent = "";
+    for (const id of path.split(" / ")) {
+      this.expanded.add(JSON.stringify([item.library, parent]));
+      parent = parent ? parent + " / " + id : id;
+    }
+    if (
+      this.search.value &&
+      !queryLibrary(this.plugin.catalog, this.filter, this.search.value).some(
+        (c) => c.item.key === item.key,
+      )
+    )
+      this.search.value = "";
+    this.refresh(true);
+    this.selected?.scrollIntoView?.({ block: "nearest" });
+    this.selectedRow?.scrollIntoView?.({ block: "nearest" });
+  }
+  markOpened(key: string) {
+    this.currentKey = key;
+    this.selectedRow?.classList.remove("is-open");
+    this.selectedRow?.removeAttribute("aria-current");
+    this.selectedRow = this.rows.find((r) => r.choice.item.key === key)?.row;
+    this.selectedRow?.classList.add("is-open");
+    this.selectedRow?.setAttribute("aria-current", "true");
+  }
   constructor(
     leaf: WorkspaceLeaf,
     private plugin: ZotWrite,
@@ -72,6 +108,15 @@ export class LibraryView extends ItemView {
       } finally {
         refresh.disabled = false;
       }
+    };
+    const sync = bar.createEl("button", {
+      cls: "clickable-icon",
+      attr: { title: t("openZotero"), "aria-label": t("openZotero") },
+    });
+    setIcon(sync, "cloud");
+    sync.onclick = () => {
+      window.open("zotero://select");
+      new Notice(t("syncHint"), 9000);
     };
     const research = bar.createEl("button", {
       cls: "clickable-icon",
@@ -177,7 +222,7 @@ export class LibraryView extends ItemView {
     this.hint.createSpan({ text: t("insert") });
     if (scroll) current.row.scrollIntoView?.({ block: "nearest" });
   }
-  refresh() {
+  refresh(reveal = false) {
     if (!this.tree) return;
     const catalog = this.plugin.catalog;
     const scroll = this.tree.scrollTop,
@@ -221,7 +266,29 @@ export class LibraryView extends ItemView {
       const icon = b.createSpan("zs-folder-icon");
       setIcon(icon, node.path ? "folder" : lib ? "library" : "layers");
       b.createSpan({ text: node.name, cls: "zs-folder-name" });
-      b.createEl("small", { text: String(node.count) });
+      const nested = node.count - node.own;
+      const split = !!node.path && node.children.size > 0;
+      const summary = split
+        ? t("scoped11") +
+          " · " +
+          node.own +
+          "  /  " +
+          t("descendants") +
+          " · " +
+          nested +
+          "  /  " +
+          t("totalWorks") +
+          " · " +
+          node.count
+        : String(node.count);
+      const badge = b.createEl("small", {
+        text: split ? node.own + " + " + nested : String(node.count),
+        attr: { title: summary },
+      });
+      if (split) {
+        badge.classList.add("zs-split-count");
+        b.setAttribute("aria-label", node.name + " · " + summary);
+      }
       const select = () => {
         this.selected?.setAttribute("aria-pressed", "false");
         this.selected = b;
@@ -267,6 +334,7 @@ export class LibraryView extends ItemView {
       path: "",
       children: new Map(),
       count: catalog.items.length,
+      own: catalog.items.length,
     });
     for (const [lib, root] of dict) add(this.tree, lib, root);
     if (!this.selected) {
@@ -280,8 +348,11 @@ export class LibraryView extends ItemView {
     }
     this.treeInitialized = true;
     this.tree.scrollTop = scroll;
-    this.list(this.shown, previousKey);
-    this.results.scrollTop = top;
+    this.list(
+      reveal ? pageSize : this.shown,
+      reveal ? this.currentKey : previousKey,
+    );
+    if (!reveal) this.results.scrollTop = top;
   }
   private insert(choice: Choice) {
     const note = this.plugin.note();
@@ -300,12 +371,40 @@ export class LibraryView extends ItemView {
     this.dirty = false;
     const catalog = this.plugin.catalog;
     if (!catalog) return;
-    this.direct.parentElement!.hidden = !this.filter.path;
-    const choices = queryLibrary(catalog, this.filter, this.search.value);
+    this.direct.parentElement!.hidden =
+      !this.filter.path ||
+      !catalog.folders[this.filter.library]?.some((f) =>
+        f.path.startsWith(this.filter.path + " / "),
+      );
+    const groups = groupedWorks(
+      catalog,
+      this.filter,
+      queryLibrary(catalog, this.filter, this.search.value),
+    );
+    if (previousKey && previousKey === this.currentKey && groups.length) {
+      // The selected work belongs to this collection directly. Bring it to
+      // the front of its group instead of rendering all preceding pages.
+      const direct = groups[0].choices;
+      const index = direct.findIndex((c) => c.item.key === previousKey);
+      if (index >= initial) direct.unshift(...direct.splice(index, 1));
+    }
+    const choices = groups.flatMap((group) => group.choices);
+    const headings = new Map<Choice, string>();
+    if (
+      this.filter.path &&
+      !this.filter.direct &&
+      (groups.length > 1 || groups[0]?.label)
+    )
+      for (const group of groups)
+        headings.set(
+          group.choices[0],
+          (group.label || t("scoped11")) + " · " + group.choices.length,
+        );
     this.rows = [];
     this.more = undefined;
     this.active = 0;
     this.results.empty();
+    this.selectedRow = undefined;
     this.results.scrollTop = 0;
     this.count.setText(t("works") + choices.length);
     if (!choices.length) {
@@ -335,7 +434,19 @@ export class LibraryView extends ItemView {
     const more = (limit = pageSize) => {
       for (const choice of choices.slice(index, index + limit)) {
         const { item, files } = choice;
+        const heading = headings.get(choice);
+        if (heading)
+          this.results.createDiv({
+            cls: "zs-group-title",
+            text: heading,
+            attr: { title: heading },
+          });
         const row = this.results.createDiv("zs-result");
+        if (item.key === this.currentKey) {
+          this.selectedRow = row;
+          row.classList.add("is-open");
+          row.setAttribute("aria-current", "true");
+        }
         this.rows.push({ choice, row });
         const info = workInfo(row, item, () => this.openChoice(choice));
         const title = info.querySelector<HTMLButtonElement>("button.zs-title")!;

@@ -362,6 +362,8 @@ export class Sources extends ItemView {
         list.length,
     });
     const tools = header.createDiv("zs-source-tools");
+    tools.createEl("button", { text: t("check") }).onclick = () =>
+      this.plugin.actions.check();
     if (this.plugin.items && keyChanges(text, this.plugin.items).length)
       tools.createEl("button", { text: t("fixKeys") }).onclick = () =>
         reviewKeys(this.plugin, note);
@@ -394,7 +396,15 @@ export class Sources extends ItemView {
     for (const key of keys) {
       const item = this.plugin.items.get(key),
         row = el.createDiv("zs-entry");
-      if (item) workInfo(row, item, () => this.plugin.openSource(item));
+      if (item)
+        workInfo(row, item, () => {
+          const index = this.positions.get(key);
+          const pos =
+            index === undefined
+              ? undefined
+              : cites[(index + cites.length - 1) % cites.length].from;
+          this.plugin.openCited(item, note.editor.getValue(), pos);
+        });
       else row.createDiv({ cls: "zs-missing", text: t("missing") + key });
       const cites = list.filter((c) => c.keys.includes(key));
       if (
@@ -436,7 +446,7 @@ export class Sources extends ItemView {
           text: versions[index],
           attr: { title: file.path.split(/[\\/]/).pop()! },
         }).onclick = () =>
-          void this.plugin.open(item!, { attachment: file.key });
+          void this.plugin.open(item!, { attachment: file.key }, true);
     }
     el.scrollTop = scroll;
   }
@@ -458,7 +468,9 @@ class BibliographyWidget extends WidgetType {
     for (const [key, text] of this.entries) {
       const line = root.createDiv({ text });
       line.dataset.cite = key;
-      this.plugin.citationLink(line, [key]);
+      this.plugin.citationLink(line, [key], undefined, () => ({
+        text: view.state.doc.toString(),
+      }));
     }
     return root;
   }
@@ -529,7 +541,11 @@ class CiteWidget extends WidgetType {
         .find((n) => n.editor.cm === view);
       if (note) this.plugin.compose(note, this.position, this.raw);
     };
-    if (!this.missing) this.plugin.citationLink(el, this.keys, edit);
+    if (!this.missing)
+      this.plugin.citationLink(el, this.keys, edit, () => ({
+        text: view.state.doc.toString(),
+        position: this.position,
+      }));
     else {
       el.title = t("editCitation");
       el.onclick = edit;
